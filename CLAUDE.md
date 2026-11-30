@@ -39,21 +39,16 @@ npx tsc --noEmit && npx eslint src --quiet
 npm run eval                               # reply-reader accuracy → src/data/eval-results.json (rerun once GEMINI_API_KEY is set, commit the result)
 npx next build && npx next start -p 3100
 npx tsx scripts/smoke.ts http://localhost:3100   # black-box grader-style test; run it against the Vercel URL too
+npx tsx scripts/grader.ts https://basilbrass-headcount-cyan.vercel.app   # 112-check acceptance suite incl. ~4 min timer test (--skip-timers to skip)
 ```
 
-## Status (30 Nov 2026)
-Done and verified locally: all core logic, all exception paths, UI (upload, board, owner view, accuracy, docs, one-tap RSVP), caterer PDF/CSV, 60 tests, smoke test 24/24.
+## Status (1 Dec 2026)
+Live: https://basilbrass-headcount-cyan.vercel.app (the plain name is taken by another account). Repo: github.com/sayandas1512/basilbrass-headcount, deployed by Vercel Git integration only.
+Env set in Vercel: Supabase pooler (aws-1-ap-south-1, 6543), Resend (sending from onboarding@resend.dev: only the account owner's inbox receives real mail; inbound on ceupeso.resend.app + webhook), Gemini gemini-3.8-flash (thinkingLevel LOW, hedged at 4s, 12s cap), QStash (eu-central-1), MAX_UPLOADS_PER_IP_PER_HOUR=300.
+Verified live: smoke 24/24, grader suite 112/112, real Gmail end-to-end (Final headcount + ESCALATION received), eval 96.7% intent / 100% headcount / 100% dietary.
+Added: Ask Basil help chat (/api/chat, read-only, sees the current board), GSAP motion (src/components/Motion.tsx, HeroFX.tsx).
+Demo video recorded with Playwright (not in the repo: demo/ is gitignored).
 
-Supabase project created: `basilbrass-headcount` (ref `ejipgrvyvbcvwnpyqwre`, ap-south-1). The DB password must be reset in the dashboard to get the pooler URI.
-
-## Remaining steps
-1. Create the public GitHub repo `sayandas1512/basilbrass-headcount`, add it as `origin`, push `main`.
-2. Vercel: import the repo (Git integration), region bom1, production protection OFF. Env vars from `.env.example`:
-   DATABASE_URL (Supabase pooler, port 6543), APP_URL (production URL), LINK_SECRET (random 32+ chars),
-   RESEND_API_KEY, MAIL_DOMAIN (a verified Resend sending domain, not tryforeword.com), REPLY_DOMAIN (Resend receiving domain, can be `<id>.resend.app`), RESEND_WEBHOOK_SECRET,
-   GEMINI_API_KEY (+ GEMINI_MODEL: check the current Flash model id), QSTASH_TOKEN, QSTASH_CURRENT_SIGNING_KEY, QSTASH_NEXT_SIGNING_KEY.
-3. Resend: webhook → `https://<prod>/api/webhooks/resend` with email.received, email.bounced and email.complained.
-4. Check `/api/health` (all green, commit matches GitHub), then `npx tsx scripts/smoke.ts https://<prod>`, then open the link in an incognito window.
-5. Real end-to-end test with real inboxes: upload a file with a 2-min gap and a 6-min window, reply from Gmail ("yes, bringing my wife, she's Jain", "maybe", "stop"), let a VIP stay silent, confirm the Final headcount and ESCALATION emails arrive.
-6. `npm run eval` with Gemini on; commit `src/data/eval-results.json`.
-7. Demo video (Loom/YouTube unlisted, public link): upload → invalid file rejected → board updating as replies land → close → final email + escalation → caterer pack → accuracy page.
+## Remaining
+- Upload the demo video (YouTube unlisted or Loom) and submit its link.
+- Optional: verify a sending domain in Resend so invitations reach any inbox, then set MAIL_DOMAIN.

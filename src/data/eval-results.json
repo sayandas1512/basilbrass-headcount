@@ -1,7 +1,7 @@
 {
   "source": "ai",
   "model": "gemini-3.8-flash",
-  "ranAt": "2026-11-30T18:37:12.056Z",
+  "ranAt": "2026-11-30T19:06:56.002Z",
   "n": 60,
   "intentAccuracy": 0.9666666666666667,
   "headcountAccuracy": 1,
@@ -18,7 +18,7 @@
         "plus": 0,
         "dietary": [],
         "confidence": 1,
-        "summary": "The guest confirmed they will attend alone."
+        "summary": "The guest confirmed they will attend alone with no special requests."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -54,7 +54,7 @@
           "vegetarian"
         ],
         "confidence": 1,
-        "summary": "The guest is attending with her husband, who is vegetarian."
+        "summary": "Guest is attending with her husband, who is vegetarian."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -90,7 +90,7 @@
           "jain"
         ],
         "confidence": 0.95,
-        "summary": "Guest confirmed attendance for three people, all requiring Jain food."
+        "summary": "Guest confirmed attendance for a total party of three, all requiring Jain food."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -110,7 +110,7 @@
           "nut_allergy"
         ],
         "confidence": 1,
-        "summary": "Guest confirmed attendance alone and noted a peanut allergy."
+        "summary": "Guest will attend alone and has a peanut allergy."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -141,8 +141,8 @@
         "intent": "yes",
         "plus": 0,
         "dietary": [],
-        "confidence": 1,
-        "summary": "The guest confirmed they will attend alone with no plus one."
+        "confidence": 0.75,
+        "summary": "Attending, party of 1"
       },
       "intentOk": true,
       "headcountOk": true,
@@ -162,7 +162,7 @@
           "vegan"
         ],
         "confidence": 1,
-        "summary": "Guest confirmed attendance and mentioned they are vegan."
+        "summary": "The guest confirmed their attendance and noted that they are vegan."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -178,7 +178,7 @@
         "plus": 1,
         "dietary": [],
         "confidence": 1,
-        "summary": "The guest confirmed attendance and is bringing one colleague."
+        "summary": "Guest confirmed attendance and is bringing one colleague."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -193,8 +193,8 @@
         "intent": "yes",
         "plus": 0,
         "dietary": [],
-        "confidence": 1,
-        "summary": "Guest confirmed attendance alone."
+        "confidence": 0.95,
+        "summary": "The guest confirmed they will be attending."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -230,7 +230,7 @@
           "vegetarian"
         ],
         "confidence": 0.95,
-        "summary": "The guest confirmed their attendance and requested pure vegetarian food."
+        "summary": "The guest confirmed attendance and requested pure vegetarian food."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -246,7 +246,7 @@
         "plus": 0,
         "dietary": [],
         "confidence": 1,
-        "summary": "Guest confirmed attendance enthusiastically."
+        "summary": "Guest confirmed attendance saying they can't wait to see everyone there."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -265,8 +265,8 @@
         "dietary": [
           "no_onion_garlic"
         ],
-        "confidence": 0.75,
-        "summary": "Attending, party of 1; no_onion_garlic"
+        "confidence": 1,
+        "summary": "The guest confirmed attendance and requested no onion or garlic in their food."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -286,7 +286,7 @@
           "eggetarian"
         ],
         "confidence": 0.95,
-        "summary": "The guest confirmed attendance and noted they are eggetarian."
+        "summary": "The guest confirmed attendance and mentioned they eat eggs but no meat."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -306,7 +306,7 @@
           "gluten_free"
         ],
         "confidence": 1,
-        "summary": "Guest confirmed attendance for themselves and their partner, both requiring gluten-free food."
+        "summary": "Guest confirmed attendance with their partner, both requiring gluten-free food."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -325,8 +325,8 @@
         "dietary": [
           "halal"
         ],
-        "confidence": 0.95,
-        "summary": "The guest is attending alone and requested halal food."
+        "confidence": 0.75,
+        "summary": "Attending, party of 1; halal"
       },
       "intentOk": true,
       "headcountOk": true,
@@ -341,8 +341,8 @@
         "intent": "yes",
         "plus": 0,
         "dietary": [],
-        "confidence": 0.75,
-        "summary": "Attending, party of 1"
+        "confidence": 0.95,
+        "summary": "Guest confirmed they will attend."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -361,8 +361,8 @@
         "dietary": [
           "diabetic"
         ],
-        "confidence": 0.98,
-        "summary": "The guest confirmed attendance, noted they are diabetic, and requested sugar-free dessert if possible."
+        "confidence": 1,
+        "summary": "Guest confirmed attendance and requested sugar-free dessert due to being diabetic."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -378,7 +378,7 @@
         "plus": 1,
         "dietary": [],
         "confidence": 1,
-        "summary": "The guest confirmed attendance and is bringing their mother."
+        "summary": "The guest confirmed attendance and is bringing their mom."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -394,7 +394,7 @@
         "plus": 1,
         "dietary": [],
         "confidence": 0.95,
-        "summary": "The guest confirmed they will attend with one additional person."
+        "summary": "Guest confirmed attendance for two people total."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -430,7 +430,7 @@
         "plus": 1,
         "dietary": [],
         "confidence": 0.95,
-        "summary": "Guest confirmed attendance for two people."
+        "summary": "Guest confirmed attendance for two people total."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -478,7 +478,7 @@
         "plus": 0,
         "dietary": [],
         "confidence": 1,
-        "summary": "Guest declined the invitation."
+        "summary": "The guest declined the invitation."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -494,7 +494,7 @@
         "plus": 0,
         "dietary": [],
         "confidence": 1,
-        "summary": "The guest regretfully declined the invitation."
+        "summary": "The guest regrets to decline the invitation."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -542,7 +542,7 @@
         "plus": 0,
         "dietary": [],
         "confidence": 1,
-        "summary": "The guest cannot attend due to a scheduling clash."
+        "summary": "Guest cannot attend due to a scheduling clash."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -558,7 +558,7 @@
         "plus": 0,
         "dietary": [],
         "confidence": 1,
-        "summary": "The guest stated they are not coming."
+        "summary": "The guest stated that they are not coming."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -573,8 +573,8 @@
         "intent": "no",
         "plus": 0,
         "dietary": [],
-        "confidence": 0.75,
-        "summary": "Not attending"
+        "confidence": 1,
+        "summary": "The guest is unable to attend because they will be out of town."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -590,7 +590,7 @@
         "plus": 0,
         "dietary": [],
         "confidence": 1,
-        "summary": "Guest declined the invitation, thanking the host but stating they will pass this time."
+        "summary": "The guest declined the invitation, stating they will pass this time."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -606,7 +606,7 @@
         "plus": 0,
         "dietary": [],
         "confidence": 0.95,
-        "summary": "The guest is undecided and needs to check before confirming."
+        "summary": "Guest mentioned maybe and needs to check."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -621,8 +621,8 @@
         "intent": "unclear",
         "plus": 0,
         "dietary": [],
-        "confidence": 0.4,
-        "summary": "Reply was not clear enough to count"
+        "confidence": 0.9,
+        "summary": "The guest mentioned they will try to make it."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -638,7 +638,7 @@
         "plus": 0,
         "dietary": [],
         "confidence": 0.95,
-        "summary": "Guest cannot confirm their attendance yet."
+        "summary": "Guest mentioned that they cannot confirm for sure right now."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -654,7 +654,7 @@
         "plus": 0,
         "dietary": [],
         "confidence": 0.95,
-        "summary": "Guest mentioned their attendance depends on their flight and will confirm later."
+        "summary": "Guest is undecided depending on their flight and will confirm later."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -670,7 +670,7 @@
         "plus": 0,
         "dietary": [],
         "confidence": 0.95,
-        "summary": "The guest asked what time the event starts."
+        "summary": "The guest asked what time the event starts without confirming attendance."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -686,7 +686,7 @@
         "plus": 0,
         "dietary": [],
         "confidence": 0.9,
-        "summary": "The guest responded that they are tentatively attending."
+        "summary": "The guest tentatively RSVP'd yes."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -702,7 +702,7 @@
         "plus": 0,
         "dietary": [],
         "confidence": 0.95,
-        "summary": "The guest asked if there is parking available at the venue without confirming their attendance."
+        "summary": "The guest asked if parking is available at the venue."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -718,7 +718,7 @@
         "plus": 0,
         "dietary": [],
         "confidence": 0.95,
-        "summary": "The guest might attend if their meeting ends early."
+        "summary": "The guest might attend depending on when their meeting ends."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -734,7 +734,7 @@
         "plus": 0,
         "dietary": [],
         "confidence": 0.8,
-        "summary": "Guest confirmed attendance and mentioned they will be bringing their family."
+        "summary": "The guest confirmed attendance and mentioned bringing family, but did not specify the exact count."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -750,7 +750,7 @@
         "plus": 0,
         "dietary": [],
         "confidence": 0.95,
-        "summary": "The guest tentatively indicated they might attend."
+        "summary": "The guest is undecided and replied maybe, we'll see."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -765,8 +765,8 @@
         "intent": "yes",
         "plus": 0,
         "dietary": [],
-        "confidence": 0.7,
-        "summary": "The guest responded with a thumbs-up emoji indicating attendance."
+        "confidence": 0.75,
+        "summary": "Guest replied with a thumbs-up emoji indicating attendance."
       },
       "intentOk": false,
       "headcountOk": false,
@@ -781,8 +781,8 @@
         "intent": "unclear",
         "plus": 0,
         "dietary": [],
-        "confidence": 0.8,
-        "summary": "The guest tentatively indicated they might attend by saying \"Hopefully!\"."
+        "confidence": 0.85,
+        "summary": "The guest tentatively expressed hope to attend."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -909,8 +909,8 @@
         "intent": "yes",
         "plus": 0,
         "dietary": [],
-        "confidence": 0.75,
-        "summary": "Attending, party of 1"
+        "confidence": 1,
+        "summary": "Guest confirmed attendance and stated they are coming alone."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -932,7 +932,7 @@
           "nut_allergy"
         ],
         "confidence": 1,
-        "summary": "Guest confirmed attendance with their wife, noting that the wife is Jain and the guest has a nut allergy."
+        "summary": "Guest confirmed attendance with their wife, noting Jain food for her and a nut allergy for himself."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -968,7 +968,7 @@
           "lactose_free"
         ],
         "confidence": 0.95,
-        "summary": "Guest confirmed attendance and mentioned they are lactose intolerant."
+        "summary": "The guest confirmed their attendance and noted that they are lactose intolerant."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -984,7 +984,7 @@
         "plus": 0,
         "dietary": [],
         "confidence": 0.85,
-        "summary": "The guest cannot attend and asked if their colleague Ravi could attend in their place."
+        "summary": "The guest cannot attend but suggested their colleague Ravi attend in their place."
       },
       "intentOk": false,
       "headcountOk": true,
@@ -1003,8 +1003,8 @@
         "dietary": [
           "no_beef"
         ],
-        "confidence": 1,
-        "summary": "The guest confirmed attendance with a dietary requirement of no beef."
+        "confidence": 0.95,
+        "summary": "The guest confirmed their attendance and requested no beef."
       },
       "intentOk": true,
       "headcountOk": true,
@@ -1019,7 +1019,7 @@
         "intent": "yes",
         "plus": 1,
         "dietary": [],
-        "confidence": 0.98,
+        "confidence": 1,
         "summary": "The guest confirmed that both of them will definitely attend."
       },
       "intentOk": true,

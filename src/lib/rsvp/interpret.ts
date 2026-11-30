@@ -209,7 +209,7 @@ export async function aiInterpret(text: string, guestName?: string): Promise<z.i
   try {
     const { GoogleGenAI, ThinkingLevel } = await import("@google/genai");
     const ai = new GoogleGenAI({ apiKey: key });
-    const call = ai.models.generateContent({
+    const once = () => ai.models.generateContent({
       model: config.geminiModel(),
       contents: `Guest name: ${guestName || "unknown"}\n<reply>\n${text}\n</reply>`,
       config: {
@@ -242,10 +242,37 @@ export async function aiInterpret(text: string, guestName?: string): Promise<z.i
         },
       },
     });
-    const timeout = new Promise<null>((r) => setTimeout(() => r(null), 15000));
-    const res = await Promise.race([call, timeout]);
+    // Gemini latency varies (2-15s+). Hedge: if the first call hasn't answered in 4s, send a
+    // second identical one and take whichever succeeds first. Hard cap 12s, then the keyword reader takes over.
+    type Res = Awaited<ReturnType<typeof once>>;
+    const res = await new Promise<Res | null>((resolve) => {
+      let pending = 0;
+      let done = false;
+      const finish = (r: Res | null) => {
+        if (!done && (r || --pending <= 0)) {
+          done = true;
+          resolve(r);
+        }
+      };
+      const fire = () => {
+        pending++;
+        once().then(finish, (e) => {
+          lastAiError = e instanceof Error ? e.message.slice(0, 200) : "unknown";
+          finish(null);
+        });
+      };
+      fire();
+      setTimeout(() => !done && fire(), 4000);
+      setTimeout(() => {
+        if (!done) {
+          lastAiError = "timeout";
+          done = true;
+          resolve(null);
+        }
+      }, 12000);
+    });
     if (!res) {
-      lastAiError = "timeout";
+      lastAiError ||= "timeout";
       return null;
     }
     const raw = res.text ?? "";
