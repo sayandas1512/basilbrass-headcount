@@ -102,7 +102,7 @@ export default async function Board({ params }: { params: Promise<{ id: string }
             <Bar pct={pct} className="h-full rounded-full bg-gradient-to-r from-basil to-[#4c8a5a]" />
           </div>
           <p className="mt-2 text-xs text-muted">
-            {s.attending} attending · {s.waitlisted} waitlisted · {s.declined} declined · {s.noReply} no reply
+            {s.attending} attending · {s.waitlisted} waitlisted · {isFinal ? s.declined : s.declined - s.clarifying} declined{!isFinal && s.clarifying > 0 ? ` · ${s.clarifying} awaiting clarification` : ""} · {s.noReply} no reply
           </p>
         </div>
         <div className="rounded-xl border border-line bg-card p-4">
@@ -179,8 +179,18 @@ export default async function Board({ params }: { params: Promise<{ id: string }
                         <div className="text-xs text-muted">{g.email}</div>
                       </td>
                       <td className="px-3 py-2.5">
-                        <span className={`rounded px-2 py-0.5 text-xs font-semibold ${STATUS_STYLE[a.status]}`}>{a.status}</span>
-                        <div className="mt-1 text-xs text-muted">{STATE_LABEL[g.state] ?? g.state}</div>
+                        {!isFinal && g.state === "clarifying" ? (
+                          <>
+                            {/* Still waiting on the one clarifying email: not a decision yet. */}
+                            <span className="rounded bg-sky-soft px-2 py-0.5 text-xs font-semibold text-sky">AWAITING CLARIFICATION</span>
+                            <div className="mt-1 text-xs text-muted">counts as declined if no clear answer by close</div>
+                          </>
+                        ) : (
+                          <>
+                            <span className={`rounded px-2 py-0.5 text-xs font-semibold ${STATUS_STYLE[a.status]}`}>{a.status}</span>
+                            <div className="mt-1 text-xs text-muted">{STATE_LABEL[g.state] ?? g.state}</div>
+                          </>
+                        )}
                         {g.doNotEmail && <div className="text-[11px] text-alert">never email again</div>}
                         {g.bounced && <div className="text-[11px] text-alert">email bounced</div>}
                       </td>
