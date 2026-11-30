@@ -47,7 +47,7 @@ export const config = {
 
   // Guardrails for a public, no-login upload page
   maxGuests: () => num("MAX_GUESTS", 500),
-  maxUploadsPerIpPerHour: () => num("MAX_UPLOADS_PER_IP_PER_HOUR", 30),
+  maxUploadsPerIpPerHour: () => num("MAX_UPLOADS_PER_IP_PER_HOUR", 300),
   maxFileBytes: () => num("MAX_FILE_BYTES", 5 * 1024 * 1024),
   maxPlusOnes: () => num("MAX_PLUS_ONES", 5),
 
