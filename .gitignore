@@ -43,3 +43,6 @@ next-env.d.ts
 
 # local embedded database
 .data/
+
+# demo recordings (large; uploaded separately)
+demo/

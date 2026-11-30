@@ -84,10 +84,12 @@ export async function catererPdf(run: Run, gs: Guest[]): Promise<Uint8Array> {
   const bold = await doc.embedFont(StandardFonts.TimesRomanBold);
   const green = rgb(0.18, 0.36, 0.23);
   const brass = rgb(0.63, 0.49, 0.23);
-  let y = 790;
+  let y = 800;
+  // y is the top of the next line: drop by this line's own size, then draw on that baseline.
   const line = (text: string, size = 12, font = serif, color = rgb(0.15, 0.15, 0.15), x = 56) => {
+    y -= size;
     page.drawText(text.replace(/[^\x20-\x7E]/g, "-"), { x, y, size, font, color });
-    y -= size + 8;
+    y -= 8;
   };
   const alloc = currentAllocation(run, gs);
   const diet = dietarySummary(
@@ -104,9 +106,10 @@ export async function catererPdf(run: Run, gs: Guest[]): Promise<Uint8Array> {
   y -= 10;
   line("Plates by dietary requirement", 14, bold, green);
   for (const d of diet) {
+    y -= 12;
     page.drawText(d.label, { x: 72, y, size: 12, font: serif });
     page.drawText(String(d.count), { x: 380, y, size: 12, font: bold });
-    y -= 20;
+    y -= 8;
   }
   y -= 10;
   const allergies = allergyRows(run, gs);
