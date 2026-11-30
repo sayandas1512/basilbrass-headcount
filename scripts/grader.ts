@@ -103,6 +103,14 @@ async function main() {
   check("no Vercel login wall", !/vercel\.com\/sso|Authentication Required/i.test(homeHtml));
   const tpl = await fetch(BASE + "/BasilBrass_Input_Template.xlsx");
   check("template downloadable", tpl.status === 200);
+  check("upload page offers one-click samples", /id="try-sample"/.test(homeHtml) && /id="try-broken"/.test(homeHtml));
+  const sampleOk = await fetch(BASE + "/samples/Sample_Diwali_Client_Dinner.xlsx");
+  const sampleBad = await fetch(BASE + "/samples/Sample_Broken_Guest_List.xlsx");
+  check("sample files downloadable", sampleOk.status === 200 && sampleBad.status === 200, `${sampleOk.status}/${sampleBad.status}`);
+  const okUp = await upload(Buffer.from(await sampleOk.arrayBuffer()), "Sample_Diwali_Client_Dinner.xlsx");
+  check("sample event accepted (201)", okUp.status === 201 && !!okUp.body.run_id, String(okUp.status));
+  const badUp = await upload(Buffer.from(await sampleBad.arrayBuffer()), "Sample_Broken_Guest_List.xlsx");
+  check("broken sample rejected (422), nothing sent", badUp.status === 422 && !badUp.body.run_id, String(badUp.status));
   for (const p of ["/runs", "/docs", "/accuracy", "/api/health"]) {
     const r = await fetch(BASE + p);
     check(`${p} -> 200`, r.status === 200, String(r.status));

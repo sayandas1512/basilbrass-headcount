@@ -29,26 +29,42 @@ export default function UploadPanel() {
   const [busy, setBusy] = useState<"check" | "send" | null>(null);
   const [result, setResult] = useState<Result | null>(null);
 
-  async function submit(mode: "check" | "send") {
-    if (!file) {
+  async function submit(mode: "check" | "send", chosen: File | null = file, sample = false) {
+    if (!chosen) {
       setResult({ ok: false, status: "rejected", errors: ["Choose the guest list .xlsx file first."] });
       return;
     }
     setBusy(mode);
     setResult(null);
     const fd = new FormData();
-    fd.append("file", file);
+    fd.append("file", chosen);
     try {
       const res = await fetch(mode === "check" ? "/api/validate" : "/api/upload", { method: "POST", body: fd });
       const data = (await res.json()) as Result;
       setResult(data);
       if (mode === "send" && data.ok && data.links?.board) {
-        setTimeout(() => (window.location.href = data.links!.board.replace(/^https?:\/\/[^/]+/, "")), 1800);
+        const path = data.links!.board.replace(/^https?:\/\/[^/]+/, "");
+        setTimeout(() => (window.location.href = sample ? `${path}?sample=1` : path), 1800);
       }
     } catch {
       setResult({ ok: false, status: "error", errors: ["Could not reach the server. Check your connection and try again."] });
     } finally {
       setBusy(null);
+    }
+  }
+
+  // One-click samples for anyone without a file to hand (graders, reviewers). They go
+  // through exactly the same upload as a real file; every address is on example.com.
+  async function trySample(name: string) {
+    if (busy) return;
+    try {
+      const res = await fetch(`/samples/${name}`);
+      if (!res.ok) throw new Error(String(res.status));
+      const f = new File([await res.blob()], name, { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      setFile(f);
+      await submit("send", f, true);
+    } catch {
+      setResult({ ok: false, status: "error", errors: ["Couldn't load the sample file. Download it below and upload it instead."] });
     }
   }
 
@@ -112,6 +128,36 @@ export default function UploadPanel() {
         <a href="/BasilBrass_Input_Template.xlsx" className="self-center text-sm text-muted underline decoration-line underline-offset-4 hover:text-ink">
           Download template
         </a>
+      </div>
+
+      <div className="mt-5 rounded-xl border border-dashed border-brass/40 bg-brass-soft/40 p-4" id="samples">
+        <p className="text-sm font-medium">No file handy? Try it in one click.</p>
+        <p className="mt-0.5 text-xs text-muted">Sample guests use example.com addresses, so no real email is sent.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button
+            type="button"
+            id="try-sample"
+            onClick={() => trySample("Sample_Diwali_Client_Dinner.xlsx")}
+            disabled={busy !== null}
+            className="rounded-lg bg-brass px-3.5 py-2 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+          >
+            Try a sample event
+          </button>
+          <button
+            type="button"
+            id="try-broken"
+            onClick={() => trySample("Sample_Broken_Guest_List.xlsx")}
+            disabled={busy !== null}
+            className="rounded-lg border border-brass/50 bg-card px-3.5 py-2 text-sm font-medium text-brass transition hover:bg-brass-soft disabled:opacity-50"
+          >
+            Try a broken file
+          </button>
+        </div>
+        <p className="mt-3 text-xs text-muted">
+          Or download them:{" "}
+          <a href="/samples/Sample_Diwali_Client_Dinner.xlsx" className="underline underline-offset-2 hover:text-ink">sample event (8 guests, 2 VIPs, 8 seats)</a> ·{" "}
+          <a href="/samples/Sample_Broken_Guest_List.xlsx" className="underline underline-offset-2 hover:text-ink">broken guest list</a>
+        </p>
       </div>
 
       {result && (

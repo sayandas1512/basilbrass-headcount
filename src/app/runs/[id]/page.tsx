@@ -39,8 +39,15 @@ const EVENT_LABEL: Record<string, string> = {
   host_reply: "Host replied",
 };
 
-export default async function Board({ params }: { params: Promise<{ id: string }> }) {
+export default async function Board({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
   const { id } = await params;
+  const fromSample = (await searchParams).sample === "1";
   try {
     await tickRun(id);
   } catch {
@@ -83,6 +90,21 @@ export default async function Board({ params }: { params: Promise<{ id: string }
           <RunActions runId={run.id} status={run.status} />
         </div>
       </div>
+
+      {fromSample && run.status === "active" && (
+        <div className="mt-4 rounded-xl border border-brass/40 bg-brass-soft/60 p-4 text-sm" id="sample-tip">
+          <p className="font-medium text-ink">Sample event: try it in under a minute</p>
+          <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-muted">
+            <li>
+              In <b>Feed a reply</b> (right), send guest replies in plain words, e.g. G001 <i>&ldquo;yes, bringing my wife, she&apos;s Jain&rdquo;</i>, G002{" "}
+              <i>&ldquo;maybe&rdquo;</i>, G003 <i>&ldquo;can&apos;t make it&rdquo;</i>, G006 <i>&ldquo;coming with my wife and 2 kids&rdquo;</i>.
+            </li>
+            <li>
+              Press <b>Close RSVPs now</b> to get the Final headcount, the escalation for any silent VIP and the caterer pack.
+            </li>
+          </ol>
+        </div>
+      )}
 
       {run.warnings.length > 0 && (
         <div className="mt-4 rounded-lg border border-brass/30 bg-brass-soft/60 p-3 text-sm">
