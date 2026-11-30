@@ -11,7 +11,7 @@ export default function Docs() {
   return (
     <div className="mx-auto max-w-4xl px-5 py-8">
       <p className="eyebrow">For automated callers</p>
-      <h1 className="mt-1 font-serif text-3xl">API</h1>
+      <h1 data-split className="mt-1 font-serif text-3xl md:text-4xl">API</h1>
       <p className="mt-2 text-muted">No login. Every response is JSON except the plain-text report. The input is the Basil &amp; Brass .xlsx template.</p>
 
       <h2 className="mt-8 font-serif text-xl">Upload a guest list</h2>

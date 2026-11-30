@@ -53,12 +53,12 @@ export default function Accuracy() {
   return (
     <div className="mx-auto max-w-6xl px-5 py-8">
       <p className="eyebrow">Trust, measured</p>
-      <h1 className="mt-1 font-serif text-3xl">How well we read replies</h1>
+      <h1 data-split className="mt-1 font-serif text-3xl md:text-4xl">How well we read replies</h1>
       <p className="mt-2 max-w-3xl text-muted">
         {GOLD.length} labelled replies in English, Hindi and Hinglish, including vague answers, questions, opt-outs and two prompt-injection attempts. The costly mistake
         is a false &ldquo;yes&rdquo;, because it over-orders food, so anything uncertain is routed to a clarification email instead of being counted.
       </p>
-      <div className="mt-6 grid gap-4 lg:grid-cols-2">
+      <div data-stagger className="mt-6 grid gap-4 lg:grid-cols-2">
         {ai && <Card r={ai} title={`AI reader · ${ai.model}`} note={`Last run ${new Date(ai.ranAt).toUTCString()} with npm run eval.`} />}
         <Card
           r={rules}
@@ -66,7 +66,7 @@ export default function Accuracy() {
           note="Used only if the AI is unavailable. Its keywords were written against this same set, so treat its score as an upper bound."
         />
       </div>
-      <div className="mt-6 overflow-x-auto rounded-xl border border-line bg-card">
+      <div data-reveal className="mt-6 overflow-x-auto rounded-xl border border-line bg-card">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-line text-xs uppercase tracking-wider text-muted">
             <tr>

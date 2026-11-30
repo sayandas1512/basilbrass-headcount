@@ -207,7 +207,7 @@ export async function aiInterpret(text: string, guestName?: string): Promise<z.i
     return null;
   }
   try {
-    const { GoogleGenAI } = await import("@google/genai");
+    const { GoogleGenAI, ThinkingLevel } = await import("@google/genai");
     const ai = new GoogleGenAI({ apiKey: key });
     const call = ai.models.generateContent({
       model: config.geminiModel(),
@@ -215,6 +215,8 @@ export async function aiInterpret(text: string, guestName?: string): Promise<z.i
       config: {
         systemInstruction: SYSTEM,
         temperature: 0,
+        // Low thinking: ~2.5s instead of 5-15s+, same answers on the eval set.
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
         responseMimeType: "application/json",
         responseJsonSchema: {
           type: "object",

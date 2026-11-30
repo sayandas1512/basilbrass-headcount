@@ -53,7 +53,7 @@ export default function UploadPanel() {
   }
 
   return (
-    <div className="rounded-2xl border border-line bg-card p-6 shadow-[0_1px_0_rgba(0,0,0,0.03)]">
+    <div className="upload-card rounded-2xl border border-line bg-card/90 p-6 shadow-[0_30px_60px_-30px_rgba(31,36,32,0.25)] backdrop-blur">
       <label
         htmlFor="file"
         onDragOver={(e) => {
@@ -102,6 +102,7 @@ export default function UploadPanel() {
         <button
           type="button"
           id="send"
+          data-magnetic
           onClick={() => submit("send")}
           disabled={busy !== null}
           className="rounded-lg bg-basil px-5 py-2.5 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-50"

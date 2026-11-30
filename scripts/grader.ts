@@ -4,6 +4,25 @@
 import ExcelJS from "exceljs";
 
 const BASE = (process.argv[2] || "http://localhost:3000").replace(/\/$/, "");
+// Every request gets a 60s limit and up to four retries on a network error, so a dropped
+// connection is reported (and slow calls are listed) instead of crashing the suite.
+const slow: string[] = [];
+const rawFetch = globalThis.fetch;
+globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const label = `${init?.method ?? "GET"} ${String(input).replace(BASE, "")}`;
+  for (let attempt = 1; ; attempt++) {
+    const t = Date.now();
+    try {
+      const res = await rawFetch(input, { ...init, signal: AbortSignal.timeout(60_000) });
+      if (Date.now() - t > 15_000) slow.push(`${label} ${Date.now() - t}ms`);
+      return res;
+    } catch (e) {
+      slow.push(`${label} attempt ${attempt} failed after ${Date.now() - t}ms: ${(e as Error).name}`);
+      if (attempt >= 5) throw e;
+      await new Promise((r) => setTimeout(r, 3000 * attempt));
+    }
+  }
+}) as typeof fetch;
 const SKIP_TIMERS = process.argv.includes("--skip-timers");
 const results: { section: string; name: string; ok: boolean; detail: string }[] = [];
 let section = "";
@@ -354,6 +373,7 @@ async function main() {
     bySection.set(r.section, s);
   }
   for (const [s, [p, t]] of bySection) console.log(`${p === t ? "✓" : "✗"} ${s}: ${p}/${t}`);
+  if (slow.length) console.log(`\nSlow or retried requests:\n- ${slow.join("\n- ")}`);
   if (failed.length) {
     console.log("\nFailures:");
     for (const f of failed) console.log(`- [${f.section.split(".")[0]}] ${f.name}: ${f.detail}`);

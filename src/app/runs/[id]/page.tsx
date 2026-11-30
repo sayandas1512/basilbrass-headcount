@@ -4,6 +4,7 @@ import { currentAllocation, savings, stats } from "@/lib/insights";
 import { dietaryLabel, ALLERGY_KEYS } from "@/lib/rsvp/dietary";
 import { istTime } from "@/lib/mail/templates";
 import { subjects } from "@/lib/engine/report";
+import { CountUp, Bar } from "@/components/Motion";
 import { AutoRefresh, Countdown, PlateCost, RunActions, SimulateReply } from "@/components/RunControls";
 
 export const dynamic = "force-dynamic";
@@ -65,7 +66,7 @@ export default async function Board({ params }: { params: Promise<{ id: string }
           <p className="eyebrow">
             [{run.eventId}] · run {run.id}
           </p>
-          <h1 className="mt-1 font-serif text-3xl">{run.eventName}</h1>
+          <h1 data-split className="mt-1 font-serif text-3xl md:text-4xl">{run.eventName}</h1>
           <p className="mt-1 text-sm text-muted">
             Host {run.hostEmail} · started {istTime(run.startedAt)} · {run.status === "active" ? "closes" : "closed"} {istTime(run.closedAt ?? run.closesAt)} · reminders every{" "}
             {run.reminderGapMinutes} min (max 2)
@@ -90,15 +91,15 @@ export default async function Board({ params }: { params: Promise<{ id: string }
         </div>
       )}
 
-      <section className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <section data-stagger className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <div className="rounded-xl border border-line bg-card p-4 lg:col-span-2">
           <p className="text-xs uppercase tracking-wider text-muted">{isFinal ? "Final headcount" : "Headcount if RSVPs closed now"}</p>
           <p className="mt-1 font-serif text-4xl tabular">
-            {s.headcount}
+            <CountUp value={s.headcount} />
             <span className="text-lg text-muted"> / {run.venueCapacity} seats</span>
           </p>
           <div className="mt-3 h-2 overflow-hidden rounded-full bg-black/5">
-            <div className="h-full rounded-full bg-basil" style={{ width: `${pct}%` }} />
+            <Bar pct={pct} className="h-full rounded-full bg-gradient-to-r from-basil to-[#4c8a5a]" />
           </div>
           <p className="mt-2 text-xs text-muted">
             {s.attending} attending · {s.waitlisted} waitlisted · {s.declined} declined · {s.noReply} no reply
@@ -107,26 +108,26 @@ export default async function Board({ params }: { params: Promise<{ id: string }
         <div className="rounded-xl border border-line bg-card p-4">
           <p className="text-xs uppercase tracking-wider text-muted">Replies</p>
           <p className="mt-1 font-serif text-3xl tabular">
-            {s.replied}
+            <CountUp value={s.replied} />
             <span className="text-base text-muted">/{s.invited}</span>
           </p>
           <p className="text-xs text-muted">{Math.round(s.responseRate * 100)}% response · {s.clarifying} awaiting clarification</p>
         </div>
         <div className={`rounded-xl border p-4 ${s.vipsMissing ? "border-alert/30 bg-alert-soft/50" : "border-line bg-card"}`}>
           <p className="text-xs uppercase tracking-wider text-muted">VIPs without reply</p>
-          <p className="mt-1 font-serif text-3xl tabular">{s.vipsMissing}</p>
+          <p className="mt-1 font-serif text-3xl tabular"><CountUp value={s.vipsMissing} /></p>
           <p className="text-xs text-muted">{isFinal ? "escalated to the host" : "escalated if still silent at close"}</p>
         </div>
         <div className="rounded-xl border border-line bg-card p-4">
           <p className="text-xs uppercase tracking-wider text-muted">Over-ordering avoided (est.)</p>
-          <p className="mt-1 font-serif text-3xl tabular">₹{sav.rupees.toLocaleString("en-IN")}</p>
+          <p className="mt-1 font-serif text-3xl tabular"><CountUp value={sav.rupees} prefix="₹" locale /></p>
           <p className="text-xs text-muted" title="Manual count = everyone who hasn't explicitly declined, plus companions mentioned, with no capacity cut.">
             {sav.plates} plates vs a manual count of {sav.naive}
           </p>
         </div>
       </section>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_320px]">
+      <div data-reveal className="mt-6 grid gap-6 lg:grid-cols-[1fr_320px]">
         <section className="min-w-0">
           {run.finalReport && (
             <div className="mb-6 rounded-xl border border-basil/30 bg-card p-5">

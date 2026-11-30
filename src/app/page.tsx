@@ -1,4 +1,5 @@
 import UploadPanel from "./UploadPanel";
+import { Orbs, ReplyMarquee } from "@/components/HeroFX";
 
 const steps = [
   ["Upload", "The guest list is checked first. If anything is wrong, the host is told exactly what, and no guest is emailed."],
@@ -10,22 +11,24 @@ const steps = [
 
 export default function Home() {
   return (
-    <div className="mx-auto max-w-6xl px-5 py-10">
+    <div className="relative isolate">
+      <Orbs />
+      <div className="mx-auto max-w-6xl px-5 py-10 md:py-14">
       <div className="grid gap-10 lg:grid-cols-[1.1fr_1fr]">
         <section>
-          <p className="eyebrow">For event hosts</p>
-          <h1 className="mt-3 font-serif text-4xl leading-tight text-ink md:text-5xl">
+          <p className="eyebrow" data-reveal>For event hosts</p>
+          <h1 data-split className="mt-3 font-serif text-4xl leading-[1.08] text-ink md:text-6xl">
             The right headcount, <span className="text-basil">without chasing a single guest.</span>
           </h1>
-          <p className="mt-4 max-w-xl text-muted">
+          <p data-reveal className="mt-5 max-w-xl text-muted">
             Upload the event&apos;s guest list. We email every guest, read their replies (&ldquo;will bring my wife&rdquo;,
             &ldquo;maybe, let me check&rdquo;, &ldquo;haan, aa raha hoon&rdquo;), chase the quiet ones, respect capacity, and send the
             host one verified headcount with a dietary summary when RSVPs close.
           </p>
-          <ol className="mt-8 space-y-4">
+          <ol data-stagger className="mt-8 space-y-4">
             {steps.map(([t, d], i) => (
-              <li key={t} className="flex gap-4">
-                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brass-soft font-serif text-sm text-brass">{i + 1}</span>
+              <li key={t} className="step group flex gap-4">
+                <span className="step-dot mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brass-soft font-serif text-sm text-brass transition-colors">{i + 1}</span>
                 <div>
                   <p className="font-medium">{t}</p>
                   <p className="text-sm text-muted">{d}</p>
@@ -35,8 +38,10 @@ export default function Home() {
           </ol>
         </section>
         <section className="lg:pt-10">
-          <UploadPanel />
-          <div className="mt-4 rounded-xl border border-line bg-card/60 p-4 text-xs text-muted">
+          <div data-reveal>
+            <UploadPanel />
+          </div>
+          <div data-reveal className="mt-4 rounded-xl border border-line bg-card/60 p-4 text-xs text-muted backdrop-blur">
             <p className="font-medium text-ink">Input format</p>
             <p className="mt-1">
               <span className="font-mono">Guests</span>: guest_id, name, email, vip ·{" "}
@@ -48,6 +53,8 @@ export default function Home() {
             </p>
           </div>
         </section>
+      </div>
+      <ReplyMarquee />
       </div>
     </div>
   );

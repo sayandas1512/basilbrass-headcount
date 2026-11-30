@@ -25,8 +25,8 @@ export default async function Runs() {
   return (
     <div className="mx-auto max-w-6xl px-5 py-8">
       <p className="eyebrow">Owner view</p>
-      <h1 className="mt-1 font-serif text-3xl">All events</h1>
-      <section className="mt-6 grid gap-3 sm:grid-cols-4">
+      <h1 data-split className="mt-1 font-serif text-3xl md:text-4xl">All events</h1>
+      <section data-stagger className="mt-6 grid gap-3 sm:grid-cols-4">
         {[
           ["Events run", String(rows.length)],
           ["Guests handled", String(guestsHandled)],
@@ -41,7 +41,7 @@ export default async function Runs() {
       </section>
       <p className="mt-2 text-xs text-muted">≈ {hoursSaved} executive hours of chasing avoided, at ~4 minutes per guest.</p>
 
-      <div className="mt-6 overflow-x-auto rounded-xl border border-line bg-card">
+      <div data-reveal className="mt-6 overflow-x-auto rounded-xl border border-line bg-card">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-line text-xs uppercase tracking-wider text-muted">
             <tr>
