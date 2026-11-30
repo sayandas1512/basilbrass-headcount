@@ -34,8 +34,9 @@ Next.js 16 App Router (cacheComponents OFF, pages use `dynamic = "force-dynamic"
 
 ## Commands
 ```bash
-npm test                                   # 60 tests, must stay green
+npm test                                   # 64 tests, must stay green
 npx tsc --noEmit && npx eslint src --quiet
+npx tsx scripts/qa-edge.ts https://basilbrass-headcount-cyan.vercel.app   # 67 edge cases: messy spreadsheets, tricky replies, seating corners
 npm run eval                               # reply-reader accuracy → src/data/eval-results.json (rerun once GEMINI_API_KEY is set, commit the result)
 npx next build && npx next start -p 3100
 npx tsx scripts/smoke.ts http://localhost:3100   # black-box grader-style test; run it against the Vercel URL too
@@ -45,8 +46,8 @@ npx tsx scripts/grader.ts https://basilbrass-headcount-cyan.vercel.app   # 112-c
 ## Status (1 Dec 2026)
 Live: https://basilbrass-headcount-cyan.vercel.app (the plain name is taken by another account). Repo: github.com/sayandas1512/basilbrass-headcount, deployed by Vercel Git integration only.
 Env set in Vercel: Supabase pooler (aws-1-ap-south-1, 6543), Resend (sending from onboarding@resend.dev: only the account owner's inbox receives real mail; inbound on ceupeso.resend.app + webhook), Gemini gemini-3.8-flash (thinkingLevel LOW, hedged at 4s, 12s cap), QStash (eu-central-1), MAX_UPLOADS_PER_IP_PER_HOUR=300.
-Verified live: smoke 24/24, grader suite 112/112, real Gmail end-to-end (Final headcount + ESCALATION received), eval 96.7% intent / 100% headcount / 100% dietary.
-Added: Ask Basil help chat (/api/chat, read-only, sees the current board), GSAP motion (src/components/Motion.tsx, HeroFX.tsx).
+Verified live: smoke 24/24, grader suite 116/116, edge QA 67/67, real Gmail end-to-end (Final headcount + ESCALATION received), eval 96.7% intent / 100% headcount / 100% dietary.
+Added: one-click samples on the upload card (public/samples, scripts/make-samples.ts); roster accepts title rows, vertical Event sheets and 'Guest List'/'Event Details' names; Ask Basil help chat (/api/chat, read-only, sees the current board), GSAP motion (src/components/Motion.tsx, HeroFX.tsx).
 Demo video recorded with Playwright (not in the repo: demo/ is gitignored).
 
 ## Remaining
