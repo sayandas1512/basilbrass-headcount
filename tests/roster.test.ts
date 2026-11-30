@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync, existsSync } from "node:fs";
 import { parseRoster } from "@/lib/roster/parse";
+import ExcelJS from "exceljs";
 import { makeXlsx } from "./fixtures";
 
 describe("roster validation", () => {
@@ -113,5 +114,54 @@ describe("roster validation", () => {
     const r = await parseRoster(await makeXlsx({ guests: [["G001", "A", "a@x.com", "No"], [null, null, null, null], ["G002", "B", "b@x.com", "No"]] }));
     expect(r.ok).toBe(true);
     expect(r.guests.length).toBe(2);
+  });
+});
+
+describe("roster layouts people actually send", () => {
+  const book = async (sheets: { name: string; rows: unknown[][] }[]) => {
+    const wb = new ExcelJS.Workbook();
+    for (const sh of sheets) {
+      const ws = wb.addWorksheet(sh.name);
+      sh.rows.forEach((r) => ws.addRow(r));
+    }
+    return Buffer.from(await wb.xlsx.writeBuffer());
+  };
+  const GH = ["guest_id", "name", "email", "vip"];
+  const EH = ["event_id", "event_name", "venue_capacity", "host_email", "reminder_gap_minutes", "rsvp_window_minutes"];
+  const EV = ["EV-09", "Dinner", 20, "host@example.com", 15, 45];
+
+  it("skips a title row above the headers", async () => {
+    const r = await parseRoster(
+      await book([
+        { name: "Guests", rows: [["Diwali dinner - guest list"], GH, ["G001", "Asha", "asha@example.com", "No"]] },
+        { name: "Event", rows: [["Event details"], EH, EV] },
+      ]),
+    );
+    expect(r.errors).toEqual([]);
+    expect(r.guests).toHaveLength(1);
+    expect(r.event).toMatchObject({ eventId: "EV-09", venueCapacity: 20 });
+  });
+
+  it("reads an Event sheet laid out vertically (field | value)", async () => {
+    const r = await parseRoster(
+      await book([
+        { name: "Guests", rows: [GH, ["G001", "Asha", "asha@example.com", "Yes"]] },
+        { name: "Event", rows: EH.map((h, i) => [h, EV[i]]) },
+      ]),
+    );
+    expect(r.errors).toEqual([]);
+    expect(r.event).toMatchObject({ eventId: "EV-09", eventName: "Dinner", venueCapacity: 20, hostEmail: "host@example.com", reminderGapMinutes: 15, rsvpWindowMinutes: 45 });
+  });
+
+  it("accepts 'Guest List' and 'Event Details' sheet names", async () => {
+    const r = await parseRoster(await book([{ name: "Guest List", rows: [GH, ["G001", "Asha", "asha@example.com", "No"]] }, { name: "Event Details", rows: [EH, EV] }]));
+    expect(r.errors).toEqual([]);
+    expect(r.ok).toBe(true);
+  });
+
+  it("still names the missing columns when no header is recognisable", async () => {
+    const r = await parseRoster(await book([{ name: "Guests", rows: [["Person", "Phone"], ["A", "1"]] }, { name: "Event", rows: [EH, EV] }]));
+    expect(r.ok).toBe(false);
+    expect(r.errors.join(" ")).toMatch(/guest_id/);
   });
 });

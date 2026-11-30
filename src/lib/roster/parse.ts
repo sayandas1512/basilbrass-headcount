@@ -83,27 +83,38 @@ function parseNumber(raw: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+// Accept the names people actually give these sheets ("Guest List", "Event Details", ...).
+const SHEET_ALIASES: Record<string, { exact: string[]; prefix: string }> = {
+  Guests: { exact: ["guests", "guest", "guest_list", "guestlist", "guests_list", "invitees", "attendees", "rsvps"], prefix: "guest" },
+  Event: { exact: ["event", "events", "event_details", "event_info", "event_information", "event_detail"], prefix: "event" },
+};
+
 function findSheet(wb: ExcelJS.Workbook, wanted: string): ExcelJS.Worksheet | undefined {
-  const w = norm(wanted);
-  return wb.worksheets.find((s) => norm(s.name) === w) ??
-    wb.worksheets.find((s) => norm(s.name).startsWith(w));
+  const a = SHEET_ALIASES[wanted] ?? { exact: [norm(wanted)], prefix: norm(wanted) };
+  return wb.worksheets.find((s) => a.exact.includes(norm(s.name))) ?? wb.worksheets.find((s) => norm(s.name).startsWith(a.prefix));
 }
 
 type Table = { headers: Map<string, number>; rows: { row: number; cells: Map<string, string> }[] };
 
-function readTable(ws: ExcelJS.Worksheet): Table {
+function readTable(ws: ExcelJS.Worksheet, known: string[] = []): Table {
   const headers = new Map<string, number>();
-  // First non-empty row is the header row.
+  // Header row: the first row (within the first 10) that contains a known column name, so a
+  // title row like "Diwali dinner - guest list" above the headers is skipped. If none is
+  // recognised, fall back to the first non-empty row (the error then names the missing columns).
+  const knownSet = new Set(known.flatMap((f) => ALIASES[f] ?? [f]));
   let headerRow = 0;
+  let firstNonEmpty = 0;
   for (let r = 1; r <= Math.min(ws.rowCount, 10); r++) {
-    const row = ws.getRow(r);
     const vals: string[] = [];
-    row.eachCell({ includeEmpty: false }, (c) => vals.push(cellText(c.value)));
-    if (vals.some((v) => v !== "")) {
+    ws.getRow(r).eachCell({ includeEmpty: false }, (c) => vals.push(cellText(c.value)));
+    if (!vals.some((v) => v !== "")) continue;
+    if (!firstNonEmpty) firstNonEmpty = r;
+    if (vals.filter((v) => knownSet.has(norm(v))).length >= Math.min(2, knownSet.size)) {
       headerRow = r;
       break;
     }
   }
+  headerRow ||= firstNonEmpty;
   if (!headerRow) return { headers, rows: [] };
   ws.getRow(headerRow).eachCell({ includeEmpty: false }, (c, col) => {
     const key = norm(cellText(c.value));
@@ -136,6 +147,22 @@ const ALIASES: Record<string, string[]> = {
   reminder_gap_minutes: ["reminder_gap_minutes", "reminder_gap", "reminder_minutes"],
   rsvp_window_minutes: ["rsvp_window_minutes", "rsvp_window", "window_minutes"],
 };
+
+// An Event sheet written top-to-bottom: field names in column A, values in column B.
+function readKeyValue(ws: ExcelJS.Worksheet): Table {
+  const headers = new Map<string, number>();
+  const cells = new Map<string, string>();
+  let first = 0;
+  for (let r = 1; r <= Math.min(ws.rowCount, 40); r++) {
+    const row = ws.getRow(r);
+    const key = norm(cellText(row.getCell(1).value));
+    if (!key || headers.has(key)) continue;
+    headers.set(key, headers.size + 1);
+    cells.set(key, cellText(row.getCell(2).value));
+    first ||= r;
+  }
+  return { headers, rows: cells.size ? [{ row: first, cells }] : [] };
+}
 
 function resolve(headers: Map<string, number>, field: string): string | undefined {
   for (const a of ALIASES[field] ?? [field]) if (headers.has(a)) return a;
@@ -184,8 +211,13 @@ export async function parseRoster(
 
   // ---------------- Event sheet ----------------
   if (eventWs) {
-    const t = readTable(eventWs);
     const need = ["event_id", "venue_capacity", "host_email", "reminder_gap_minutes", "rsvp_window_minutes"];
+    const found = (tb: Table) => need.filter((f) => resolve(tb.headers, f)).length;
+    let t = readTable(eventWs, [...need, "event_name"]);
+    if (found(t) < need.length) {
+      const kv = readKeyValue(eventWs);
+      if (found(kv) > found(t)) t = kv;
+    }
     const cols: Record<string, string | undefined> = {};
     for (const f of [...need, "event_name"]) cols[f] = resolve(t.headers, f);
     const missing = need.filter((f) => !cols[f]);
@@ -245,7 +277,7 @@ export async function parseRoster(
 
   // ---------------- Guests sheet ----------------
   if (guestsWs) {
-    const t = readTable(guestsWs);
+    const t = readTable(guestsWs, ["guest_id", "email", "name", "vip"]);
     const idCol = resolve(t.headers, "guest_id");
     const emailCol = resolve(t.headers, "email");
     const nameCol = resolve(t.headers, "name");
