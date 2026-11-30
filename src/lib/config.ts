@@ -31,7 +31,7 @@ export const config = {
 
   // AI reply interpretation
   geminiApiKey: () => str("GEMINI_API_KEY"),
-  geminiModel: () => str("GEMINI_MODEL", "gemini-2.5-flash"),
+  geminiModel: () => str("GEMINI_MODEL", "gemini-3.8-flash"),
   minConfidence: () => num("MIN_CONFIDENCE", 0.6),
 
   // Timers
