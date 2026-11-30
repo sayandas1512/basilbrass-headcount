@@ -32,7 +32,7 @@ export async function scheduleRunTimers(runId: string, times: Date[]): Promise<{
   if (!config.qstashToken() || !publicUrl()) return { scheduled: 0, mode: "lazy-only" };
   try {
     const { Client } = await import("@upstash/qstash");
-    const client = new Client({ token: config.qstashToken() });
+    const client = new Client({ token: config.qstashToken(), baseUrl: config.qstashUrl() || undefined });
     let n = 0;
     for (const t of times) {
       await client.publishJSON({

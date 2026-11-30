@@ -36,6 +36,8 @@ export const config = {
 
   // Timers
   qstashToken: () => str("QSTASH_TOKEN"),
+  // Regional QStash endpoint shown in the Upstash console (empty = default).
+  qstashUrl: () => str("QSTASH_URL"),
   qstashCurrentSigningKey: () => str("QSTASH_CURRENT_SIGNING_KEY"),
   qstashNextSigningKey: () => str("QSTASH_NEXT_SIGNING_KEY"),
   cronSecret: () => str("CRON_SECRET"),
