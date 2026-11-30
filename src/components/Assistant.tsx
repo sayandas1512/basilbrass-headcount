@@ -12,20 +12,23 @@ type Msg = { role: "user" | "assistant"; text: string };
 const GENERAL = ["How does the headcount work?", "What happens with a \"maybe\" reply?", "What if a VIP doesn't reply?", "What should the Excel file contain?"];
 const ON_BOARD = ["How many people are coming?", "Who hasn't replied yet?", "What are the dietary needs?", "Is anyone waitlisted?"];
 
-// Minimal, safe formatting: **bold**, `code`, bullet lines. No HTML injection.
-function Rich({ text }: { text: string }) {
-  const inline = (s: string, k: number) =>
-    s.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).map((part, i) =>
-      part.startsWith("**") && part.endsWith("**") ? (
-        <strong key={`${k}-${i}`}>{part.slice(2, -2)}</strong>
-      ) : part.startsWith("`") && part.endsWith("`") ? (
-        <code key={`${k}-${i}`} className="rounded bg-black/5 px-1 font-mono text-[12px]">
+function inline(s: string, k: string): React.ReactNode[] {
+  return s.split(/(\*\*.+?\*\*|`[^`]+`|\*[^*\s][^*]*\*)/g).map((part, i) => {
+    const key = `${k}-${i}`;
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) return <strong key={key}>{inline(part.slice(2, -2), key)}</strong>;
+    if (part.startsWith("`") && part.endsWith("`") && part.length > 2)
+      return (
+        <code key={key} className="rounded bg-black/5 px-1 font-mono text-[12px]">
           {part.slice(1, -1)}
         </code>
-      ) : (
-        <span key={`${k}-${i}`}>{part}</span>
-      ),
-    );
+      );
+    if (part.startsWith("*") && part.endsWith("*") && part.length > 2) return <em key={key} className="text-muted">{inline(part.slice(1, -1), key)}</em>;
+    return <span key={key}>{part}</span>;
+  });
+}
+
+// Minimal, safe formatting: **bold**, *italic*, `code`, bullet lines. No HTML injection.
+function Rich({ text }: { text: string }) {
   return (
     <>
       {text.split("\n").map((line, i) => {
@@ -35,10 +38,10 @@ function Rich({ text }: { text: string }) {
         return bullet ? (
           <div key={i} className="flex gap-2 pl-1">
             <span className="text-brass">{/\d/.test(bullet[1]) ? bullet[1] : "•"}</span>
-            <span>{inline(t.slice(bullet[0].length), i)}</span>
+            <span>{inline(t.slice(bullet[0].length), String(i))}</span>
           </div>
         ) : (
-          <p key={i}>{inline(t, i)}</p>
+          <p key={i}>{inline(t, String(i))}</p>
         );
       })}
     </>
