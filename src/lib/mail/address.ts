@@ -28,6 +28,7 @@ export function fromFor(routing: string | null): string {
 }
 
 export function genericFrom(): string {
+  if (config.gmailUser() && config.gmailAppPassword()) return config.gmailUser();
   const d = config.mailDomain();
   return d ? `rsvp@${d}` : "onboarding@resend.dev";
 }

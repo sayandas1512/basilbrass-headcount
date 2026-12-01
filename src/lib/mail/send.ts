@@ -54,6 +54,74 @@ async function resend() {
   return resendClient;
 }
 
+// ---------------------------------------------------------------- Gmail (SMTP, App Password)
+const gmailEnabled = () => Boolean(config.gmailUser() && config.gmailAppPassword());
+let gmailTransport: import("nodemailer").Transporter | null = null;
+async function gmail() {
+  if (!gmailTransport) {
+    const nodemailer = await import("nodemailer");
+    gmailTransport = nodemailer.createTransport({
+      host: "smtp.gmail.com",
+      port: 465,
+      secure: true,
+      pool: true,
+      maxConnections: 4,
+      auth: { user: config.gmailUser(), pass: config.gmailAppPassword() },
+    });
+  }
+  return gmailTransport;
+}
+
+// Gmail sends at roughly 2 a second per connection, so a big list is sent across several
+// invocations: whatever doesn't fit in the time budget goes back to "pending" and the next
+// tick (kicked immediately via QStash when available, else the 5-minute sweep) continues.
+async function sendViaGmail(db: DB, list: Message[], stats: { sent: number; failed: number }, budgetMs = 20_000) {
+  const t = await gmail();
+  const from = { name: config.mailFromName(), address: config.gmailUser() };
+  const started = Date.now();
+  let next = 0;
+  const worker = async () => {
+    while (next < list.length && Date.now() - started < budgetMs) {
+      const m = list[next++];
+      try {
+        const info = await t.sendMail({
+          from,
+          to: m.toAddr,
+          replyTo: m.replyTo ?? undefined,
+          subject: m.subject,
+          text: m.body,
+          html: m.html ?? undefined,
+          headers: m.dedupeKey ? { "X-BB-Ref": createHash("sha256").update(m.dedupeKey).digest("hex").slice(0, 24) } : undefined,
+        });
+        if (info.rejected?.length) {
+          await mark(db, m.id, "failed", info.messageId ?? null, `rejected: ${info.rejected.join(", ")}`);
+          stats.failed++;
+        } else {
+          await mark(db, m.id, "sent", info.messageId ?? null);
+          stats.sent++;
+        }
+      } catch (e) {
+        await mark(db, m.id, "failed", null, e instanceof Error ? e.message.slice(0, 300) : "send threw");
+        stats.failed++;
+      }
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  const left = list.slice(next);
+  if (left.length) {
+    await db.update(messages).set({ status: "pending" }).where(inArray(messages.id, left.map((m) => m.id)));
+    await kickTick().catch(() => {});
+  }
+}
+
+async function kickTick() {
+  const token = config.qstashToken();
+  const base = config.appUrl();
+  if (!token || !base) return;
+  const { Client } = await import("@upstash/qstash");
+  await new Client({ token, baseUrl: config.qstashUrl() || undefined }).publishJSON({ url: `${base.replace(/\/$/, "")}/api/tick`, body: { reason: "continue-outbox" } });
+}
+
 function payload(m: Message) {
   return {
     from: displayFrom(m.fromAddr || genericFrom()),
@@ -98,10 +166,15 @@ export async function flushOutbox(runId?: string | null): Promise<{ sent: number
     if (config.simulateReservedDomains() && isReservedDomain(m.toAddr)) {
       await mark(db, m.id, "simulated", null, "reserved test domain: not sent");
       stats.simulated++;
-    } else if (!config.resendApiKey()) {
+    } else if (!config.resendApiKey() && !gmailEnabled()) {
       await mark(db, m.id, "simulated", null, "RESEND_API_KEY not set: logged only");
       stats.simulated++;
     } else real.push(m);
+  }
+
+  if (real.length && gmailEnabled()) {
+    await sendViaGmail(db, real, stats);
+    return stats;
   }
 
   const client = real.length ? await resend() : null;

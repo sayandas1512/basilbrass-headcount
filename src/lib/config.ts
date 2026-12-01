@@ -19,6 +19,10 @@ export const config = {
 
   // Email
   resendApiKey: () => str("RESEND_API_KEY"),
+  // Optional: send through a Gmail account (App Password) so mail reaches any inbox without
+  // a verified domain. Resend still receives the replies (REPLY_DOMAIN + webhook).
+  gmailUser: () => str("GMAIL_USER"),
+  gmailAppPassword: () => str("GMAIL_APP_PASSWORD").replace(/\s+/g, ""),
   resendWebhookSecret: () => str("RESEND_WEBHOOK_SECRET"),
   // Domain the app sends from AND receives replies on, e.g. rsvp.tryforeword.com
   mailDomain: () => str("MAIL_DOMAIN"),

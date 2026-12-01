@@ -11,7 +11,7 @@ export async function GET() {
     commit: config.commitSha(),
     database: { connected: db, kind: dbKind() },
     email: {
-      sending: config.resendApiKey() ? "resend" : "simulated (no RESEND_API_KEY)",
+      sending: config.gmailUser() && config.gmailAppPassword() ? `gmail (${config.gmailUser()})` : config.resendApiKey() ? "resend" : "simulated (no RESEND_API_KEY)",
       sending_domain: config.mailDomain() || null,
       reply_domain: config.replyDomain() || null,
       inbound_webhook: Boolean(config.resendWebhookSecret()),
