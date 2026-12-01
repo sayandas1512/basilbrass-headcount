@@ -44,7 +44,7 @@ export function RunActions({ runId, status }: { runId: string; status: string })
   return (
     <div className="flex flex-wrap gap-2">
       <button
-        className="rounded-lg bg-basil px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+        className="rounded-lg bg-oxblood px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
         disabled={busy !== null}
         onClick={async () => {
           if (!confirm("Close RSVPs now and send the final headcount to the host?")) return;

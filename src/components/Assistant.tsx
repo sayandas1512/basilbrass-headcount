@@ -139,7 +139,7 @@ export default function Assistant() {
         aria-hidden={!open}
         className="pointer-events-auto invisible flex h-[min(560px,calc(100vh-120px))] w-[min(380px,calc(100vw-40px))] flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-[0_24px_60px_-12px_rgba(31,36,32,0.35)]"
       >
-        <div className="relative overflow-hidden bg-basil px-5 py-4 text-white">
+        <div className="relative overflow-hidden bg-oxblood px-5 py-4 text-white">
           <div className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-brass/40 blur-2xl" />
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-brass-soft">Ask Basil</p>
           <p className="mt-0.5 font-serif text-lg leading-snug">{runId ? "Questions about this event?" : "How can I help with your headcount?"}</p>
@@ -159,7 +159,7 @@ export default function Assistant() {
           )}
           {msgs.map((m, i) => (
             <div key={i} className={`bb-msg flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
-              <div className={`max-w-[85%] space-y-1 rounded-2xl px-3.5 py-2.5 leading-relaxed ${m.role === "user" ? "rounded-br-md bg-basil text-white" : "rounded-bl-md bg-paper text-ink"}`}>
+              <div className={`max-w-[85%] space-y-1 rounded-2xl px-3.5 py-2.5 leading-relaxed ${m.role === "user" ? "rounded-br-md bg-oxblood text-white" : "rounded-bl-md bg-paper text-ink"}`}>
                 {m.role === "user" ? m.text : <Rich text={m.text} />}
               </div>
             </div>
@@ -190,7 +190,7 @@ export default function Assistant() {
             aria-label="Your question"
             className="flex-1 rounded-xl border border-line bg-paper px-3 py-2 text-sm outline-none focus:border-brass"
           />
-          <button type="submit" disabled={busy || !input.trim()} className="rounded-xl bg-basil px-4 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-40">
+          <button type="submit" disabled={busy || !input.trim()} className="rounded-xl bg-oxblood px-4 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-40">
             Send
           </button>
         </form>
@@ -200,7 +200,7 @@ export default function Assistant() {
         onClick={toggle}
         aria-expanded={open}
         aria-label={open ? "Close assistant" : "Open assistant"}
-        className="bb-fab pointer-events-auto relative flex h-14 w-14 items-center justify-center rounded-full bg-basil text-white shadow-[0_10px_30px_-6px_rgba(47,93,58,0.6)]"
+        className="bb-fab pointer-events-auto relative flex h-14 w-14 items-center justify-center rounded-full bg-oxblood text-white shadow-[0_10px_30px_-6px_rgba(74,25,27,0.55)]"
       >
         <span className="bb-fab-ring pointer-events-none absolute inset-0 rounded-full border-2 border-brass" />
         <svg className="bb-fab-icon h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>

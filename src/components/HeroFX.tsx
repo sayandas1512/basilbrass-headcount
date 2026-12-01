@@ -64,8 +64,15 @@ const TONE: Record<string, string> = {
   alert: "bg-alert-soft text-alert",
 };
 
+const DARK_TONE: Record<string, string> = {
+  basil: "bg-basil-soft text-basil",
+  brass: "bg-brass-soft text-brass",
+  muted: "bg-cream/85 text-ink",
+  alert: "bg-alert-soft text-alert",
+};
+
 /** Infinite strip of real-sounding replies and how the app reads each one. */
-export function ReplyMarquee() {
+export function ReplyMarquee({ dark = false }: { dark?: boolean }) {
   const root = useRef<HTMLDivElement>(null);
   useGSAP(
     () => {
@@ -85,13 +92,60 @@ export function ReplyMarquee() {
     <div ref={root} className="relative mt-12 overflow-hidden py-2 [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]" aria-label="Examples of guest replies and how they are read">
       <div className="bb-track flex w-max gap-3">
         {items.map(([q, a, tone], i) => (
-          <div key={i} className="flex shrink-0 items-center gap-2 rounded-full border border-line bg-card/80 py-1.5 pl-4 pr-1.5 text-sm shadow-sm backdrop-blur" aria-hidden={i >= REPLIES.length}>
-            <span className="font-serif italic text-ink/80">&ldquo;{q}&rdquo;</span>
-            <span className="text-muted">→</span>
-            <span className={`rounded-full px-2.5 py-1 font-mono text-[11px] font-semibold ${TONE[tone]}`}>{a}</span>
+          <div key={i} className={`flex shrink-0 items-center gap-2 rounded-full border py-1.5 pl-4 pr-1.5 text-sm backdrop-blur ${dark ? "border-cream/15 bg-cream/[0.06]" : "border-line bg-card/80 shadow-sm"}`} aria-hidden={i >= REPLIES.length}>
+            <span className={`font-serif text-base italic ${dark ? "text-cream/85" : "text-ink/80"}`}>&ldquo;{q}&rdquo;</span>
+            <span className={dark ? "text-cream/40" : "text-muted"}>→</span>
+            <span className={`rounded-full px-2.5 py-1 font-mono text-[11px] font-semibold ${dark ? DARK_TONE[tone] : TONE[tone]}`}>{a}</span>
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- maison hero
+const FLOAT: { q: string; a: string; pos: string; rot: number; depth: number }[] = [
+  { q: "Yes! Bringing my wife, she's Jain", a: "ATTENDING · 2 · Jain", pos: "left-[4%] top-[14%]", rot: -4, depth: 1.2 },
+  { q: "maybe, let me check", a: "1 clarifying email", pos: "right-[5%] top-[10%]", rot: 3, depth: 0.8 },
+  { q: "haan, aa raha hoon", a: "ATTENDING · 1", pos: "left-[9%] bottom-[16%]", rot: 2, depth: 0.9 },
+  { q: "(VIP, no reply)", a: "ESCALATION to host", pos: "right-[8%] bottom-[18%]", rot: -3, depth: 1.3 },
+  { q: "Coming with my team of 6", a: "WAITLISTED if full", pos: "right-[30%] top-[4%] hidden xl:block", rot: -2, depth: 0.6 },
+  { q: "please stop emailing me", a: "never emailed again", pos: "left-[19%] bottom-[3%] hidden xl:block", rot: 2, depth: 0.7 },
+];
+
+/** Reply cards floating around the hero headline, drifting gently and following the pointer in depth. */
+export function FloatingReplies() {
+  const root = useRef<HTMLDivElement>(null);
+  useGSAP(
+    () => {
+      const cards = gsap.utils.toArray<HTMLElement>(".bb-float");
+      if (reduced()) return;
+      gsap.fromTo(cards, { autoAlpha: 0, y: 40, scale: 0.92 }, { autoAlpha: 1, y: 0, scale: 1, duration: 1.4, stagger: 0.12, delay: 0.5, ease: "expo.out" });
+      cards.forEach((c, i) =>
+        gsap.to(c.querySelector(".bb-bob"), { y: i % 2 ? 12 : -12, duration: 3.2 + i * 0.4, repeat: -1, yoyo: true, ease: "sine.inOut" }),
+      );
+      const move = (e: PointerEvent) => {
+        const x = e.clientX / window.innerWidth - 0.5;
+        const y = e.clientY / window.innerHeight - 0.5;
+        cards.forEach((c) => gsap.to(c, { x: x * 40 * Number(c.dataset.depth), y: y * 30 * Number(c.dataset.depth), duration: 1.4, ease: "power3.out" }));
+      };
+      window.addEventListener("pointermove", move);
+      return () => window.removeEventListener("pointermove", move);
+    },
+    { scope: root },
+  );
+  return (
+    <div ref={root} aria-hidden className="pointer-events-none absolute inset-0 hidden md:block">
+      {FLOAT.map((f, i) => (
+        <div key={i} className={`bb-float absolute ${f.pos}`} data-depth={f.depth}>
+          <div className="bb-bob" style={{ transform: `rotate(${f.rot}deg)` }}>
+            <div className="w-[230px] rounded-2xl border border-cream/15 bg-cream/[0.07] p-4 text-cream shadow-[0_30px_60px_-30px_rgba(0,0,0,0.6)] backdrop-blur-md">
+              <p className="font-serif text-lg italic leading-snug">&ldquo;{f.q}&rdquo;</p>
+              <p className="mt-3 inline-block rounded-full bg-cream/90 px-2.5 py-1 font-mono text-[10px] font-semibold tracking-wide text-oxblood">→ {f.a}</p>
+            </div>
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

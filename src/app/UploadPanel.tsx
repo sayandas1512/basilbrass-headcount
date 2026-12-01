@@ -69,7 +69,7 @@ export default function UploadPanel() {
   }
 
   return (
-    <div className="upload-card rounded-2xl border border-line bg-card/90 p-6 shadow-[0_30px_60px_-30px_rgba(31,36,32,0.25)] backdrop-blur">
+    <div className="upload-card rounded-3xl border border-line bg-card p-6 shadow-[0_40px_80px_-40px_rgba(74,25,27,0.35)] sm:p-8">
       <label
         htmlFor="file"
         onDragOver={(e) => {
@@ -87,10 +87,10 @@ export default function UploadPanel() {
           }
         }}
         className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-10 text-center transition ${
-          drag ? "border-basil bg-basil-soft" : "border-line hover:border-brass"
+          drag ? "border-oxblood bg-oxblood/5" : "border-line hover:border-brass"
         }`}
       >
-        <span className="font-serif text-lg">{file ? file.name : "Drop the guest list here"}</span>
+        <span className="font-serif text-2xl text-oxblood">{file ? file.name : "Drop the guest list here"}</span>
         <span className="mt-1 text-sm text-muted">{file ? `${Math.round(file.size / 1024)} KB · click to change` : "or click to choose an .xlsx file (sheets: Guests, Event)"}</span>
         <input
           ref={input}
@@ -111,7 +111,7 @@ export default function UploadPanel() {
           type="button"
           onClick={() => submit("check")}
           disabled={busy !== null}
-          className="rounded-lg border border-line bg-paper px-4 py-2.5 text-sm font-medium hover:border-brass disabled:opacity-50"
+          className="rounded-full border border-oxblood/30 bg-transparent px-5 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-oxblood transition hover:bg-oxblood/5 disabled:opacity-50"
         >
           {busy === "check" ? "Checking…" : "Check file only"}
         </button>
@@ -121,7 +121,7 @@ export default function UploadPanel() {
           data-magnetic
           onClick={() => submit("send")}
           disabled={busy !== null}
-          className="rounded-lg bg-basil px-5 py-2.5 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-50"
+          className="rounded-full bg-oxblood px-6 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-cream transition hover:brightness-125 disabled:opacity-50"
         >
           {busy === "send" ? "Sending invitations…" : "Upload & send invitations"}
         </button>
@@ -139,7 +139,7 @@ export default function UploadPanel() {
             id="try-sample"
             onClick={() => trySample("Sample_Diwali_Client_Dinner.xlsx")}
             disabled={busy !== null}
-            className="rounded-lg bg-brass px-3.5 py-2 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+            className="rounded-full bg-brass px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-white transition hover:brightness-110 disabled:opacity-50"
           >
             Try a sample event
           </button>
@@ -148,7 +148,7 @@ export default function UploadPanel() {
             id="try-broken"
             onClick={() => trySample("Sample_Broken_Guest_List.xlsx")}
             disabled={busy !== null}
-            className="rounded-lg border border-brass/50 bg-card px-3.5 py-2 text-sm font-medium text-brass transition hover:bg-brass-soft disabled:opacity-50"
+            className="rounded-full border border-brass/50 bg-card px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-brass transition hover:bg-brass-soft disabled:opacity-50"
           >
             Try a broken file
           </button>

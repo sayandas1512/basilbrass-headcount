@@ -45,10 +45,10 @@ export function RouteMotion() {
           const below = el.getBoundingClientRect().top > window.innerHeight * 0.95;
           gsap.fromTo(
             el,
-            { y: 28, autoAlpha: 0, filter: "blur(6px)" },
+            { y: 28, opacity: 0, filter: "blur(6px)" },
             {
               y: 0,
-              autoAlpha: 1,
+              opacity: 1,
               filter: "blur(0px)",
               duration: 0.9,
               ease: "power3.out",
@@ -60,11 +60,11 @@ export function RouteMotion() {
         });
 
         document.querySelectorAll<HTMLElement>("[data-stagger]").forEach((el) => {
-          gsap.set(el, { autoAlpha: 1 });
+          gsap.set(el, { opacity: 1 });
           gsap.fromTo(
             el.children,
-            { y: 22, autoAlpha: 0 },
-            { y: 0, autoAlpha: 1, duration: 0.7, ease: "power3.out", stagger: 0.07, delay: 0.35, scrollTrigger: { trigger: el, start: "top 95%", once: true } },
+            { y: 22, opacity: 0 },
+            { y: 0, opacity: 1, duration: 0.7, ease: "power3.out", stagger: 0.07, delay: 0.35, scrollTrigger: { trigger: el, start: "top 95%", once: true } },
           );
         });
       });
