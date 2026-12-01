@@ -60,7 +60,9 @@ RULES FOR YOU
 
 export type ChatMsg = { role: "user" | "assistant"; text: string };
 
-export async function runContext(runId: string): Promise<string | null> {
+export type RunCtx = { prompt: string; summary: string };
+
+export async function runContext(runId: string): Promise<RunCtx | null> {
   if (!/^[a-z0-9]{4,40}$/i.test(runId)) return null;
   const v = await getRunView(runId).catch(() => null);
   if (!v) return null;
@@ -77,13 +79,24 @@ export async function runContext(runId: string): Promise<string | null> {
     const g = byId.get(a.guestId);
     return `${a.guestId}${g?.name ? ` (${g.name})` : ""}${g?.vip ? " VIP" : ""}: ${a.status} ${a.count}, ${g?.state ?? ""}${g?.summary ? `, "${g.summary.slice(0, 80)}"` : ""}`;
   });
-  return [
+  const final = run.status === "closed";
+  const declinedNow = final ? s.declined : s.declined - s.clarifying;
+  const dietLine = [...diet].map(([k, n]) => `${k} ${n}`).join(", ") || "none so far";
+  const summary = [
+    `**[${run.eventId}] ${run.eventName}**: ${final ? "final numbers (RSVPs closed)" : run.status === "stopped" ? "this run was stopped" : "RSVPs are still open, so this can change"}.`,
+    `- Headcount: **${s.headcount}** of ${run.venueCapacity} seats (${s.attending} guest${s.attending === 1 ? "" : "s"} attending, plus-ones included in the headcount)`,
+    `- Waitlisted: ${s.waitlisted} · Declined: ${declinedNow}${!final && s.clarifying ? ` · Awaiting clarification: ${s.clarifying}` : ""} · No reply: ${s.noReply}`,
+    `- VIPs without a reply: ${s.vipsMissing}${s.vipsMissing ? (final ? " (escalated to the host)" : " (escalated if still silent at close)") : ""}`,
+    `- Dietary needs (attending): ${dietLine}`,
+  ].join("\n");
+  const prompt = [
     `EVENT CONTEXT (live from the database, ${run.status === "closed" ? "FINAL" : "provisional - could change until RSVPs close"}):`,
     `[${run.eventId}] ${run.eventName}; run id ${run.id} (board /runs/${run.id}, API /api/runs/${run.id}; use the run id, not the event id, in links); status ${run.status}; capacity ${run.venueCapacity}; closes ${run.closesAt.toISOString()}`,
     `invited ${s.invited}, replied ${s.replied}, attending ${s.attending}, declined ${s.declined}, waitlisted ${s.waitlisted}, no reply ${s.noReply}, headcount ${s.headcount}, silent VIPs ${s.vipsMissing}, awaiting clarification ${s.clarifying}`,
     `dietary (attending): ${[...diet].map(([k, n]) => `${k} ${n}`).join(", ") || "none"}`,
     ...lines,
   ].join("\n");
+  return { prompt, summary };
 }
 
 const FAQ: [RegExp, string][] = [
@@ -106,10 +119,18 @@ function fallback(q: string): string {
   );
 }
 
-export async function answer(history: ChatMsg[], context: string | null): Promise<{ text: string; source: "ai" | "faq" }> {
+export async function answer(history: ChatMsg[], context: RunCtx | null): Promise<{ text: string; source: "ai" | "faq" | "board" }> {
   const last = history[history.length - 1]?.text ?? "";
+  // Without the AI: on an event board, answer from the board's live numbers; elsewhere use the FAQ.
+  const offline = (): { text: string; source: "faq" | "board" } => {
+    if (!context) return { text: fallback(last), source: "faq" };
+    const hit = FAQ.find(([re]) => re.test(last));
+    const aboutNumbers = /how many|headcount|count|total|numbers|status|attending|coming|who('?s| is| has| hasn)|waitlisted|declined|dietary needs|so far/i.test(last);
+    if (hit && !aboutNumbers) return { text: hit[1], source: "faq" };
+    return { text: `${context.summary}\n\n*(The AI assistant is busy, so these are the board's live numbers.)*`, source: "board" };
+  };
   const key = config.geminiApiKey();
-  if (!key) return { text: fallback(last), source: "faq" };
+  if (!key) return offline();
   try {
     const { GoogleGenAI, ThinkingLevel } = await import("@google/genai");
     const ai = new GoogleGenAI({ apiKey: key });
@@ -117,18 +138,40 @@ export async function answer(history: ChatMsg[], context: string | null): Promis
       role: m.role === "user" ? "user" : "model",
       parts: [{ text: m.role === "user" ? `<user>${m.text}</user>` : m.text }],
     }));
-    const res = await Promise.race([
+    const once = () =>
       ai.models.generateContent({
         model: config.geminiModel(),
         contents,
-        config: { systemInstruction: context ? `${KNOWLEDGE}\n\n${context}` : KNOWLEDGE, temperature: 0.3, maxOutputTokens: 700, thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } },
-      }),
-      new Promise<never>((_, rej) => setTimeout(() => rej(new Error("timeout")), 20_000)),
-    ]);
-    const text = (res.text ?? "").trim();
-    if (!text) return { text: fallback(last), source: "faq" };
+        config: { systemInstruction: context ? `${KNOWLEDGE}\n\n${context.prompt}` : KNOWLEDGE, temperature: 0.3, maxOutputTokens: 700, thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } },
+      });
+    type Res = Awaited<ReturnType<typeof once>>;
+    // Gemini latency varies: send a second identical request after 5s and take whichever answers first.
+    const res = await new Promise<Res | null>((resolve) => {
+      let pending = 0;
+      let done = false;
+      const finish = (r: Res | null) => {
+        if (!done && ((r && (r.text ?? "").trim()) || --pending <= 0)) {
+          done = true;
+          resolve(r);
+        }
+      };
+      const fire = () => {
+        pending++;
+        once().then(finish, () => finish(null));
+      };
+      fire();
+      setTimeout(() => !done && fire(), 5000);
+      setTimeout(() => {
+        if (!done) {
+          done = true;
+          resolve(null);
+        }
+      }, 18000);
+    });
+    const text = (res?.text ?? "").trim();
+    if (!text) return offline();
     return { text: text.replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, (m) => (/basil|example/i.test(m) ? m : "[email hidden]")), source: "ai" };
   } catch {
-    return { text: fallback(last), source: "faq" };
+    return offline();
   }
 }
