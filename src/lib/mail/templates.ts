@@ -3,10 +3,21 @@ import { makeLinkToken } from "../tokens";
 import { subjects } from "../engine/report";
 import { dietaryLabel } from "../rsvp/dietary";
 import type { DietaryItem } from "../db/schema";
+import { buildIcs, calUid, DEFAULT_DURATION_MIN, googleCalendarLink, organizer } from "../calendar";
 
-export type Email = { subject: string; text: string; html: string };
+// ics: an iCalendar invite sent with the email (mail apps show it as an event card).
+export type Email = { subject: string; text: string; html: string; ics?: string };
 
-type RunLike = { id: string; eventId: string; eventName: string; closesAt: Date };
+type RunLike = {
+  id: string;
+  eventId: string;
+  eventName: string;
+  closesAt: Date;
+  eventStart?: Date | null;
+  eventDurationMinutes?: number | null;
+  eventVenue?: string | null;
+  calendarSeq?: number | null;
+};
 type GuestLike = { id: number; name: string; guestId: string };
 
 const esc = (s: string) =>
@@ -21,6 +32,66 @@ export function istTime(d: Date): string {
     month: "short",
     hour12: true,
   }).format(d) + " IST";
+}
+
+// "Saturday 12 Dec 2026, 7:30 pm IST"
+export function eventWhen(d: Date): string {
+  return (
+    new Intl.DateTimeFormat("en-IN", {
+      timeZone: "Asia/Kolkata",
+      weekday: "long",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+    }).format(d) + " IST"
+  );
+}
+
+function whenLine(run: RunLike): string {
+  if (!run.eventStart) return "";
+  return `When: ${eventWhen(run.eventStart)}${run.eventVenue ? `\nWhere: ${run.eventVenue}` : ""}`;
+}
+
+function calDetails(run: RunLike) {
+  return { start: run.eventStart!, durationMinutes: run.eventDurationMinutes ?? DEFAULT_DURATION_MIN, location: run.eventVenue ?? null };
+}
+
+/** The guest's calendar entry for a confirmed seat. Null when the event time isn't known. */
+export function guestIcs(run: RunLike, g: GuestLike & { email: string }, party: number, method: "REQUEST" | "CANCEL" = "REQUEST"): string | undefined {
+  if (!run.eventStart) return undefined;
+  return buildIcs({
+    ...calDetails(run),
+    uid: calUid(run.id, g.id),
+    sequence: run.calendarSeq ?? 0,
+    method,
+    summary: `${run.eventName} [${run.eventId}]`,
+    description: `Your seat is confirmed: a party of ${party}. Organised by Basil & Brass Events. If your plans change, reply to the confirmation email so the seat can go to someone on the waitlist.`,
+    organizer: organizer(),
+    attendee: { name: g.name, email: g.email },
+  });
+}
+
+/** The host's calendar entry: the event itself, with a link to the live board. */
+export function hostIcs(run: RunLike & { hostEmail: string }, boardUrl: string, method: "REQUEST" | "PUBLISH" = "REQUEST"): string | undefined {
+  if (!run.eventStart) return undefined;
+  return buildIcs({
+    ...calDetails(run),
+    uid: calUid(run.id, "host"),
+    sequence: run.calendarSeq ?? 0,
+    method,
+    summary: `${run.eventName} [${run.eventId}]`,
+    description: `Basil & Brass is collecting RSVPs. The final headcount comes by email when RSVPs close at ${istTime(run.closesAt)}. Live board: ${boardUrl}`,
+    organizer: organizer(),
+    attendee: method === "REQUEST" ? { name: "Host", email: run.hostEmail } : null,
+    url: boardUrl,
+  });
+}
+
+function gcalButton(run: RunLike, summary: string, description: string) {
+  return { label: "Add to Google Calendar", href: googleCalendarLink({ ...calDetails(run), summary, description }), tone: "plain" as const };
 }
 
 function link(run: RunLike, g: GuestLike, action: "yes" | "yes1" | "no" | "form" | "optout") {
@@ -60,7 +131,8 @@ const ASK = `Just reply to this email in your own words and tell us:
 
 export function inviteEmail(run: RunLike, g: GuestLike): Email {
   const closes = istTime(run.closesAt);
-  const p1 = `${greet(g.name)}\n\nYou're invited to ${run.eventName}, organised by Basil & Brass Events.`;
+  const when = whenLine(run);
+  const p1 = `${greet(g.name)}\n\nYou're invited to ${run.eventName}, organised by Basil & Brass Events.${when ? `\n\n${when}` : ""}`;
   const p3 = `Prefer a tap? Use the buttons below. RSVPs close at ${closes}.`;
   const buttons = [
     { label: "Yes, just me", href: link(run, g, "yes") },
@@ -73,7 +145,8 @@ export function inviteEmail(run: RunLike, g: GuestLike): Email {
 }
 
 export function reminderEmail(run: RunLike, g: GuestLike, n: number): Email {
-  const p1 = `${greet(g.name)}\n\nA gentle reminder: we haven't heard back about ${run.eventName}. RSVPs close at ${istTime(run.closesAt)}.`;
+  const when = whenLine(run);
+  const p1 = `${greet(g.name)}\n\nA gentle reminder: we haven't heard back about ${run.eventName}. RSVPs close at ${istTime(run.closesAt)}.${when ? `\n\n${when}` : ""}`;
   const buttons = [
     { label: "Yes, just me", href: link(run, g, "yes") },
     { label: "Yes, +1", href: link(run, g, "yes1") },
@@ -109,10 +182,25 @@ export function ackEmail(run: RunLike, g: GuestLike, party: number, dietary: Die
   return { subject: subjects.ack(run.eventId, run.eventName), text: `${p1}\n\n${p2}\n\n${optOutLine(run, g)}`, html: wrapHtml([p1, p2], undefined, optOutHtml(run, g)) };
 }
 
-export function confirmedEmail(run: RunLike, g: GuestLike, party: number, dietary: DietaryItem[]): Email {
+export function confirmedEmail(run: RunLike, g: GuestLike & { email?: string }, party: number, dietary: DietaryItem[]): Email {
   const p1 = `${greet(g.name)}\n\nYour seat${party > 1 ? "s are" : " is"} confirmed for ${run.eventName}: a party of ${party}. Dietary notes passed to the host: ${dietLine(dietary)}.`;
   const p2 = `If your plans change, simply reply to this email so we can offer the seat to someone on the waitlist.`;
-  return { subject: subjects.confirmed(run.eventId, run.eventName), text: `${p1}\n\n${p2}`, html: wrapHtml([p1, p2]) };
+  return withGuestCalendar(run, g, party, { subject: subjects.confirmed(run.eventId, run.eventName), text: `${p1}\n\n${p2}`, html: wrapHtml([p1, p2]) }, [p1, p2]);
+}
+
+// A confirmed seat goes on the guest's calendar: the .ics invite, a When/Where line and an
+// "Add to Google Calendar" button for mail apps that don't show invite cards.
+function withGuestCalendar(run: RunLike, g: GuestLike & { email?: string }, party: number, e: Email, paras: string[]): Email {
+  if (!run.eventStart || !g.email) return e;
+  const when = whenLine(run);
+  const note = "It's in the calendar invite attached to this email.";
+  const btn = gcalButton(run, `${run.eventName} [${run.eventId}]`, `Seat confirmed: party of ${party}. Basil & Brass Events.`);
+  return {
+    ...e,
+    text: `${e.text}\n\n${when}\n${note}\nAdd to Google Calendar: ${btn.href}`,
+    html: wrapHtml([...paras, `${when}\n${note}`], [btn]),
+    ics: guestIcs(run, { ...g, email: g.email }, party),
+  };
 }
 
 export function waitlistedEmail(run: RunLike, g: GuestLike, place: number): Email {
@@ -121,10 +209,52 @@ export function waitlistedEmail(run: RunLike, g: GuestLike, place: number): Emai
   return { subject: subjects.waitlisted(run.eventId, run.eventName), text: `${p1}\n\n${p2}`, html: wrapHtml([p1, p2]) };
 }
 
-export function promotedEmail(run: RunLike, g: GuestLike, party: number): Email {
+export function promotedEmail(run: RunLike, g: GuestLike & { email?: string }, party: number): Email {
   const p1 = `${greet(g.name)}\n\nA seat has opened up at ${run.eventName}, and your place on the waitlist means it's yours: your party of ${party} is now confirmed.`;
   const p2 = `If you can no longer make it, reply to this email so we can pass the seat on.`;
-  return { subject: subjects.promoted(run.eventId, run.eventName), text: `${p1}\n\n${p2}`, html: wrapHtml([p1, p2]) };
+  return withGuestCalendar(run, g, party, { subject: subjects.promoted(run.eventId, run.eventName), text: `${p1}\n\n${p2}`, html: wrapHtml([p1, p2]) }, [p1, p2]);
+}
+
+/**
+ * A confirmed guest's calendar entry after the host sets the time on the board: the first
+ * invite (time set after seats were confirmed), or the same entry moved (time changed).
+ */
+export function guestTimeChangedEmail(run: RunLike, g: GuestLike & { email: string }, party: number, changed = true): Email {
+  const p1 = changed
+    ? `${greet(g.name)}\n\nThe time for ${run.eventName} has changed. Your seat is still confirmed (a party of ${party}).`
+    : `${greet(g.name)}\n\nHere is ${run.eventName} for your calendar. Your seat is confirmed (a party of ${party}).`;
+  const p2 = changed
+    ? `${whenLine(run)}\nThe updated calendar invite is attached; your calendar entry moves automatically if you added the earlier one.`
+    : `${whenLine(run)}\nThe calendar invite is attached.`;
+  const p3 = "If the new time doesn't work for you, reply to this email so the seat can go to someone on the waitlist.";
+  const btn = gcalButton(run, `${run.eventName} [${run.eventId}]`, `Seat confirmed: party of ${party}. Basil & Brass Events.`);
+  return {
+    subject: changed ? subjects.timeChanged(run.eventId, run.eventName) : subjects.calendar(run.eventId, run.eventName),
+    text: `${p1}\n\n${p2}\n\n${p3}\nAdd to Google Calendar: ${btn.href}`,
+    html: wrapHtml([p1, p2, p3], [btn]),
+    ics: guestIcs(run, g, party),
+  };
+}
+
+/** The host's own calendar entry, sent when the event time is first known or changes. */
+export function hostCalendarEmail(run: RunLike & { hostEmail: string }, boardUrl: string, changed: boolean, guestsUpdated: number | null = null): Email {
+  // guestsUpdated: null while RSVPs are open (guests get it at close), else how many confirmed guests were sent it.
+  const when = whenLine(run);
+  const p1 = changed ? `The time for ${run.eventName} has been changed.\n\n${when}` : `${run.eventName} is in your calendar.\n\n${when}`;
+  const p2 =
+    guestsUpdated === null
+      ? `Guests get it in their calendar only once their seat is confirmed, when RSVPs close at ${istTime(run.closesAt)}. Waitlisted guests get it if a seat opens up.`
+      : guestsUpdated === 0
+        ? "No guest has a confirmed seat to update."
+        : `${guestsUpdated} guest${guestsUpdated === 1 ? " with a confirmed seat has" : "s with confirmed seats have"} been sent the ${changed ? "updated " : ""}calendar invite.`;
+  const p3 = `Live board: ${boardUrl}`;
+  const btn = gcalButton(run, `${run.eventName} [${run.eventId}]`, `Live board: ${boardUrl}`);
+  return {
+    subject: changed ? subjects.timeChanged(run.eventId, run.eventName) : subjects.calendar(run.eventId, run.eventName),
+    text: `${p1}\n\n${p2}\n\n${p3}\nAdd to Google Calendar: ${btn.href}`,
+    html: wrapHtml([p1, p2, p3], [btn]),
+    ics: hostIcs(run, boardUrl),
+  };
 }
 
 export function lateEmail(run: RunLike, g: GuestLike): Email {

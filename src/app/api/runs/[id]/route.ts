@@ -25,6 +25,9 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     host_email: v.run.hostEmail,
     started_at: v.run.startedAt,
     closes_at: v.run.closesAt,
+    event_time: v.run.eventStart
+      ? { start: v.run.eventStart, duration_minutes: v.run.eventDurationMinutes, venue: v.run.eventVenue, calendar_sequence: v.run.calendarSeq }
+      : null,
     closed_at: v.run.closedAt,
     warnings: v.run.warnings,
     stats: stats(v.run, v.guests),
@@ -48,7 +51,11 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
       do_not_email: g.doNotEmail,
       bounced: g.bounced,
     })),
-    emails_sent: v.messages.filter((m) => m.direction === "out").map((m) => ({ kind: m.kind, to: m.toAddr, subject: m.subject, status: m.status, at: m.sentAt ?? m.createdAt })),
-    links: { board: boardUrl(v.run.id), report: `${boardUrl(v.run.id).replace("/runs/", "/api/runs/")}/report` },
+    emails_sent: v.messages.filter((m) => m.direction === "out").map((m) => ({ kind: m.kind, to: m.toAddr, subject: m.subject, status: m.status, at: m.sentAt ?? m.createdAt, ...(m.ics ? { calendar_invite: true } : {}) })),
+    links: {
+      board: boardUrl(v.run.id),
+      report: `${boardUrl(v.run.id).replace("/runs/", "/api/runs/")}/report`,
+      calendar: `${boardUrl(v.run.id).replace("/runs/", "/api/runs/")}/calendar`,
+    },
   });
 }

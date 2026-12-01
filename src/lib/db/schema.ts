@@ -34,6 +34,11 @@ export const runs = pgTable(
     fileName: text("file_name"),
     plateCost: integer("plate_cost").notNull().default(1500),
     createdIp: text("created_ip"),
+    // Optional: when the event itself happens (India time). Set from the sheet or the board.
+    eventStart: timestamp("event_start", { withTimezone: true }),
+    eventDurationMinutes: integer("event_duration_minutes"),
+    eventVenue: text("event_venue"),
+    calendarSeq: integer("calendar_seq").notNull().default(0), // iCalendar SEQUENCE; bumps on every time change
   },
   (t) => [index("runs_event_idx").on(t.eventId)],
 );
@@ -87,6 +92,7 @@ export const messages = pgTable(
     subject: text("subject").notNull(),
     body: text("body").notNull(),
     html: text("html"),
+    ics: text("ics"), // iCalendar invite sent with this email, if any
     status: text("status").notNull(), // pending | sending | sent | simulated | failed | received
     providerId: text("provider_id"),
     error: text("error"),

@@ -99,6 +99,9 @@ export async function startRun(
         fileName: opts.fileName,
         plateCost: config.defaultPlateCost(),
         createdIp: opts.ip,
+        eventStart: ev.eventStart ?? null,
+        eventDurationMinutes: ev.eventStart ? (ev.eventDurationMinutes ?? null) : null,
+        eventVenue: ev.eventStart ? (ev.eventVenue ?? null) : null,
       })
       .returning();
     const inserted = await tx
@@ -116,6 +119,10 @@ export async function startRun(
       .returning();
     for (const g of inserted) {
       await mailGuest(tx, r, g, "invite", T.inviteEmail(r, g), `${id}:${g.id}:invite`);
+    }
+    // The host's calendar entry, when the sheet gave the event time.
+    if (r.eventStart) {
+      await enqueue(tx, hostMail(r, "calendar", T.hostCalendarEmail(r, boardUrl(id), false), `${id}:hostcal:0`));
     }
     await log(tx, id, null, "run_started", {
       guests: inserted.length,
@@ -560,6 +567,70 @@ export async function getRunView(runId: string) {
 
 export function provisional(gs: Guest[], capacity: number) {
   return allocate(gs.map(toAlloc), capacity);
+}
+
+// ---------------------------------------------------------------- calendar
+
+export type EventTimeInput = { start: Date; durationMinutes: number; venue: string | null };
+
+export function validateEventTime(i: EventTimeInput, now = new Date()): string | null {
+  if (!(i.start instanceof Date) || isNaN(i.start.getTime())) return "Give the event start as a date and time.";
+  if (i.start.getTime() < now.getTime()) return "The event start is in the past.";
+  if (i.start.getTime() > now.getTime() + 2 * 365 * 24 * 3600_000) return "The event start is more than two years away.";
+  if (!Number.isFinite(i.durationMinutes) || i.durationMinutes < 15 || i.durationMinutes > 24 * 60) return "Duration must be between 15 and 1440 minutes.";
+  if (i.venue && i.venue.length > 200) return "Venue must be 200 characters or fewer.";
+  return null;
+}
+
+/**
+ * Set or change when the event happens. The host always gets their calendar entry; guests
+ * with a confirmed seat get theirs (first invite, or the same entry moved). Guests whose
+ * seats are not confirmed yet get it at close. Declined / opted-out guests are never emailed.
+ */
+export async function setEventTime(
+  runId: string,
+  input: EventTimeInput,
+  now = new Date(),
+): Promise<{ ok: true; changed: boolean; sequence: number; guestsUpdated: number } | { ok: false; error: string; status: number }> {
+  const err = validateEventTime(input, now);
+  if (err) return { ok: false, error: err, status: 400 };
+  const db = await getDb();
+  const venue = input.venue?.replace(/[\r\n]+/g, ", ").trim() || null;
+  const duration = Math.round(input.durationMinutes);
+  const res = await db.transaction(async (tx) => {
+    const run = await lockRun(tx, runId);
+    if (!run) return { ok: false as const, error: "Run not found.", status: 404 };
+    if (run.status === "stopped") return { ok: false as const, error: "This run was stopped, so no calendar invites are sent.", status: 409 };
+    const same =
+      run.eventStart?.getTime() === input.start.getTime() && run.eventDurationMinutes === duration && (run.eventVenue ?? null) === venue;
+    if (same) return { ok: true as const, changed: false, sequence: run.calendarSeq, guestsUpdated: 0 };
+
+    const hadTime = Boolean(run.eventStart);
+    const sequence = hadTime ? run.calendarSeq + 1 : run.calendarSeq;
+    await tx.update(runs).set({ eventStart: input.start, eventDurationMinutes: duration, eventVenue: venue, calendarSeq: sequence }).where(eq(runs.id, run.id));
+    const updated: Run = { ...run, eventStart: input.start, eventDurationMinutes: duration, eventVenue: venue, calendarSeq: sequence };
+
+    let guestsUpdated = 0;
+    if (run.status === "closed") {
+      const gs = await tx.select().from(guestsT).where(eq(guestsT.runId, run.id)).orderBy(guestsT.position);
+      for (const g of gs) {
+        if (g.finalStatus !== "ATTENDING") continue;
+        const queued = await mailGuest(tx, updated, g, "calendar", T.guestTimeChangedEmail(updated, g, g.finalCount ?? 1, hadTime), `${run.id}:${g.id}:cal:${sequence}`);
+        if (queued) guestsUpdated++;
+      }
+    }
+    await enqueue(tx, hostMail(updated, "calendar", T.hostCalendarEmail(updated, boardUrl(run.id), hadTime, run.status === "closed" ? guestsUpdated : null), `${run.id}:hostcal:${sequence}`));
+    await log(tx, run.id, null, hadTime ? "event_time_changed" : "event_time_set", {
+      start: input.start.toISOString(),
+      durationMinutes: duration,
+      venue,
+      sequence,
+      guestsUpdated,
+    });
+    return { ok: true as const, changed: true, sequence, guestsUpdated };
+  });
+  if (res.ok && res.changed) await flushOutbox(runId);
+  return res;
 }
 
 export async function setPlateCost(runId: string, cost: number) {

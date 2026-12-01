@@ -35,6 +35,7 @@ Built for the MESA T2 mid-term build (Basil & Brass Events, Pune).
 - **Reads Hinglish and Indian dietary needs**: Jain, eggetarian, no onion or garlic, halal, no beef/pork, with allergies flagged separately as safety items.
 - **One-tap RSVP** buttons in every email, behind a confirm page so email link-scanners can't RSVP on a guest's behalf. Free-text replies still work.
 - **Changes after close**: a cancellation frees seats, the waitlist is promoted in order, and the host gets `[EV] Headcount update`.
+- **Calendar invites** (optional): add `event_date` / `event_time` (and `duration_minutes`, `venue`) to the Event sheet, or set the time in the board's Calendar card. The host gets a calendar invite straight away; each guest gets one only when their seat is confirmed (at close, or when promoted from the waitlist), so nobody unconfirmed or waitlisted has it on their calendar. Changing the time updates everyone's entry in place (same UID, higher SEQUENCE). Declined guests are never emailed. Without a time, behaviour is exactly as before. `src/lib/calendar.ts`, `POST/GET /api/runs/<id>/calendar`.
 - **Caterer pack** (PDF/CSV): plates per diet and an allergy list.
 - **Check file only** mode: validates and previews without sending anything.
 - **Stop button**: halts every pending and future email for a run.
@@ -82,7 +83,7 @@ curl -X POST $APP/api/runs/<run_id>/close                             # close ea
 npm install
 cp .env.example .env.local   # everything is optional locally
 npm run dev                  # embedded Postgres, emails simulated, rule-based reader
-npm test                     # 60 unit + end-to-end tests
+npm test                     # 84 unit + end-to-end tests
 npm run eval                 # score the reply reader
 npx tsx scripts/smoke.ts https://<deployment>   # black-box test, like the grader
 ```

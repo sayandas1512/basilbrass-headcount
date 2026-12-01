@@ -98,6 +98,13 @@ CREATE TABLE IF NOT EXISTS processed_webhooks (
   id text PRIMARY KEY,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Calendar invites (added later: additive, safe on an existing database).
+ALTER TABLE runs ADD COLUMN IF NOT EXISTS event_start timestamptz;
+ALTER TABLE runs ADD COLUMN IF NOT EXISTS event_duration_minutes integer;
+ALTER TABLE runs ADD COLUMN IF NOT EXISTS event_venue text;
+ALTER TABLE runs ADD COLUMN IF NOT EXISTS calendar_seq integer NOT NULL DEFAULT 0;
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS ics text;
 `;
 
 // Both drivers expose the same query builder; we type against the postgres-js one.

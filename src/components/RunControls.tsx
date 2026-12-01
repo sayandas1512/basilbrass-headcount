@@ -133,3 +133,77 @@ export function PlateCost({ runId, value }: { runId: string; value: number }) {
     </form>
   );
 }
+
+export function EventTime({
+  runId,
+  start,
+  duration,
+  venue,
+  hasTime,
+  closed,
+}: {
+  runId: string;
+  start: string;
+  duration: number;
+  venue: string;
+  hasTime: boolean;
+  closed: boolean;
+}) {
+  const router = useRouter();
+  const [open, setOpen] = useState(!hasTime);
+  const [s, setS] = useState(start);
+  const [d, setD] = useState(String(duration));
+  const [v, setV] = useState(venue);
+  const [busy, setBusy] = useState(false);
+  const [out, setOut] = useState<string | null>(null);
+  if (!open)
+    return (
+      <button className="mt-3 text-xs text-oxblood underline underline-offset-2" onClick={() => setOpen(true)}>
+        Change time or venue
+      </button>
+    );
+  return (
+    <form
+      className="mt-3 space-y-2 text-sm"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (!s) return setOut("Pick a date and start time.");
+        const who = closed ? "the host and every guest with a confirmed seat" : "the host now, and each guest when their seat is confirmed";
+        if (hasTime && !confirm(`Send the updated time to ${who}?`)) return;
+        setBusy(true);
+        const r = await post(`/api/runs/${runId}/calendar`, { start: s, duration_minutes: Number(d), venue: v });
+        setBusy(false);
+        if (!r.ok) return setOut(r.error ?? "Could not save.");
+        setOut(r.changed ? (closed ? `Saved. Invites sent to the host and ${r.guestsUpdated} guest(s).` : "Saved. Calendar invite sent to the host.") : "No change.");
+        if (r.changed) setOpen(false);
+        router.refresh();
+      }}
+    >
+      <label className="block">
+        <span className="text-xs text-muted">Starts (India time)</span>
+        <input type="datetime-local" value={s} onChange={(e) => setS(e.target.value)} className="mt-0.5 w-full rounded-md border border-line bg-paper px-2 py-1.5" />
+      </label>
+      <div className="flex gap-2">
+        <label className="w-24">
+          <span className="text-xs text-muted">Minutes</span>
+          <input value={d} onChange={(e) => setD(e.target.value)} inputMode="numeric" className="mt-0.5 w-full rounded-md border border-line bg-paper px-2 py-1.5 tabular" />
+        </label>
+        <label className="min-w-0 flex-1">
+          <span className="text-xs text-muted">Venue</span>
+          <input value={v} onChange={(e) => setV(e.target.value)} placeholder="e.g. JW Marriott, Pune" className="mt-0.5 w-full rounded-md border border-line bg-paper px-2 py-1.5" />
+        </label>
+      </div>
+      <div className="flex items-center gap-3">
+        <button disabled={busy} className="rounded-md bg-oxblood px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">
+          {busy ? "Sending…" : hasTime ? "Update and notify" : "Save and send invites"}
+        </button>
+        {hasTime && (
+          <button type="button" className="text-xs text-muted underline" onClick={() => setOpen(false)}>
+            Cancel
+          </button>
+        )}
+      </div>
+      {out && <p className="text-xs text-muted">{out}</p>}
+    </form>
+  );
+}

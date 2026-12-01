@@ -36,6 +36,10 @@ HOW IT WORKS
 7. Every email subject starts with [EVENT_ID]. The system talks to guests and the host only. It NEVER
    contacts the caterer; the board offers a caterer pack (PDF/CSV) for the host to forward.
 8. After close: a cancellation frees seats and the waitlist is promoted in order; the host gets an update.
+9. Calendar (optional): if the Event sheet has event_date/event_time (plus optional duration_minutes, venue),
+   or the host sets the time in the board's Calendar card, the host gets a calendar invite at once and each
+   guest gets one only when their seat is confirmed (at close, or when promoted from the waitlist).
+   Changing the time updates everyone's calendar entry in place. Declined guests are never emailed.
 
 PAGES
 / upload · /runs all events · /runs/<id> live board (statuses, emails, countdown, close early, caterer pack,
@@ -104,6 +108,7 @@ const FAQ: [RegExp, string][] = [
   [/vip|escalat/i, "VIPs are seated first. A VIP who hasn't replied when RSVPs close isn't counted, and the host immediately gets a separate \"[EVENT_ID] ESCALATION [G004]\" email so they can decide."],
   [/capacity|waitlist|full|seat/i, "Plus-ones take seats and the venue capacity is never exceeded. VIPs get seats first, then others in reply order; a party is seated whole. Anyone who doesn't fit is WAITLISTED and told clearly."],
   [/remind/i, "Guests who haven't replied get a reminder after the event's reminder gap, with at most two reminders in all. Anyone who declined or opted out is never emailed again."],
+  [/calendar|\.ics|\bical\b|schedul|event (date|time)|\bwhen is\b/i, "Calendar invites are optional. Add event_date and event_time (plus duration_minutes and venue if you like) to the Event sheet, or set the time in the board's Calendar card. The host gets a calendar invite straight away; each guest gets one only once their seat is confirmed. Changing the time updates everyone's entry in place."],
   [/caterer/i, "The system never contacts the caterer. When RSVPs close, the board offers a caterer pack (PDF/CSV) the host can forward."],
   [/upload|template|xlsx|excel|file|format/i, "Upload the .xlsx template: a Guests sheet (guest_id, name, email, vip) and an Event sheet (event_id, event_name, venue_capacity, host_email, reminder_gap_minutes, rsvp_window_minutes). Use \"Check file only\" first; if anything is wrong you'll see exactly what and nothing is sent."],
   [/report|final|headcount|total/i, "When the window closes, the host gets one \"[EVENT_ID] Final headcount\" email: one line per guest like \"G001 | ATTENDING | 2\", then TOTAL HEADCOUNT including plus-ones, then a count of each dietary requirement."],

@@ -29,12 +29,13 @@ Next.js 16 App Router (cacheComponents OFF, pages use `dynamic = "force-dynamic"
 - `src/lib/engine/run.ts`: start, tick (reminders/close), replies state machine, post-close changes, inbound routing, bounces
 - `src/lib/engine/allocate.ts`, `report.ts`: seating and the exact report text
 - `src/lib/mail/*`: outbox with dedupe keys (`send.ts`: Gmail path when GMAIL_USER + GMAIL_APP_PASSWORD are set, else Resend), templates, routing addresses `rsvp+<run>.<guestPk>@REPLY_DOMAIN`
+- `src/lib/calendar.ts`: .ics builder (UTC times, CRLF, 75-octet folding), Google Calendar link, event date/time parsing (India time). Optional Event-sheet columns event_date, event_time, event_start, duration_minutes, venue; unreadable or past values are warnings, never errors. `setEventTime` in run.ts; `/api/runs/[id]/calendar` (POST set/change, GET .ics). Guests are booked only when their seat is confirmed; time changes re-send with SEQUENCE+1 through the mailGuest gate. No time = no calendar emails (graded behaviour unchanged).
 - `src/lib/scheduler.ts`: QStash per-run timers + 5-min sweeper; every read also "lazy ticks"
 - Schema bootstrap SQL lives in `src/lib/db/index.ts` (keep in sync with `schema.ts`; no migrations step)
 
 ## Commands
 ```bash
-npm test                                   # 64 tests, must stay green
+npm test                                   # 84 tests, must stay green
 npx tsc --noEmit && npx eslint src --quiet
 npx tsx scripts/qa-edge.ts https://basilbrass-headcount-cyan.vercel.app   # 67 edge cases: messy spreadsheets, tricky replies, seating corners
 npm run eval                               # reply-reader accuracy → src/data/eval-results.json (rerun once GEMINI_API_KEY is set, commit the result)
@@ -56,7 +57,7 @@ Live: https://basilbrass-headcount-cyan.vercel.app (the plain name is taken by a
 Env set in Vercel: Supabase pooler (aws-1-ap-south-1, 6543), Gmail sending (GMAIL_USER, GMAIL_APP_PASSWORD), Resend (inbound on ceupeso.resend.app + webhook; RESEND_API_KEY kept as fallback sender), Gemini gemini-3.8-flash (thinkingLevel LOW, hedged at 4s, 12s cap), QStash (eu-central-1), MAX_UPLOADS_PER_IP_PER_HOUR=300.
 Keep-alive: QStash `basilbrass-sweeper` hits /api/tick every 5 min (queries the DB); QStash `supabase-keepalive` GETs Supabase /auth/v1/health every 12 h; Vercel cron daily. Supabase free tier pauses after 7 days idle.
 Verified live: smoke 24/24, grader suite 116/116, edge QA 66-67/67 (a German reply can fall back to clarification when Gemini is slow), real Gmail/MESA end-to-end, eval 96.7% intent / 100% headcount / 100% dietary.
-Added: one-click samples on the upload card (public/samples, scripts/make-samples.ts); roster accepts title rows, vertical Event sheets and 'Guest List'/'Event Details' names; board shows AWAITING CLARIFICATION for pending maybes; Ask Basil help chat (/api/chat, read-only, sees the current board), GSAP motion (src/components/Motion.tsx, HeroFX.tsx).
+Added: calendar invites (1 Dec 2026, optional event time; host booked at once, guests on seat confirmation); one-click samples on the upload card (public/samples, scripts/make-samples.ts); roster accepts title rows, vertical Event sheets and 'Guest List'/'Event Details' names; board shows AWAITING CLARIFICATION for pending maybes; Ask Basil help chat (/api/chat, read-only, sees the current board), GSAP motion (src/components/Motion.tsx, HeroFX.tsx).
 Demo video (3:11, Playwright, captions in a band below the page) is on Google Drive; not in the repo (demo/ is gitignored).
 
 ## After grading

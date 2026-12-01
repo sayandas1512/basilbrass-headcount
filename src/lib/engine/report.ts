@@ -21,6 +21,8 @@ export const subjects = {
   update: (e: string) => `${tag(e)} Headcount update`,
   delivery: (e: string, guestId: string) => `${tag(e)} Delivery problem [${guestId}]`,
   stopped: (e: string) => `${tag(e)} RSVP run stopped`,
+  calendar: (e: string, name: string) => `${tag(e)} Calendar invite: ${name}`,
+  timeChanged: (e: string, name: string) => `${tag(e)} Time changed: ${name}`,
 };
 
 /**

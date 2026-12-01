@@ -50,12 +50,25 @@ No dietary requirement | 1`}</Code>
       <p className="mt-2 text-sm text-muted">Uses the same reading and rules as an emailed reply. Then close early to get the report immediately:</p>
       <Code>{`curl -X POST ${base}/api/runs/<run_id>/close`}</Code>
 
+      <h2 className="mt-8 font-serif text-xl">Calendar invites (optional)</h2>
+      <p className="mt-2 text-sm text-muted">
+        Add optional columns to the Event sheet (<span className="font-mono">event_date</span>, <span className="font-mono">event_time</span>,{" "}
+        <span className="font-mono">duration_minutes</span>, <span className="font-mono">venue</span>), or set the time later on the board or via the API. The host gets a
+        calendar invite straight away; each guest gets one only when their seat is confirmed. Changing the time updates everyone&apos;s entry in place. Without a time,
+        nothing changes.
+      </p>
+      <Code>{`curl -X POST ${base}/api/runs/<run_id>/calendar \\
+  -H "content-type: application/json" \\
+  -d '{"start":"2027-01-15T19:30","duration_minutes":180,"venue":"JW Marriott, Pune"}'   # India time
+curl ${base}/api/runs/<run_id>/calendar   # the event as an .ics file`}</Code>
+
       <h2 className="mt-8 font-serif text-xl">Emails sent</h2>
       <ul className="mt-2 space-y-1 font-mono text-sm">
         <li>[EV-01] Final headcount</li>
         <li>[EV-01] ESCALATION [G004]</li>
         <li>[EV-01] You&apos;re invited / Reminder / Quick check on your RSVP / Your seat is confirmed / You&apos;re on the waitlist</li>
         <li>[EV-01] Guest list rejected - nothing was sent</li>
+        <li>[EV-01] Calendar invite / Time changed (only when an event time is set)</li>
       </ul>
       <p className="mt-3 text-sm text-muted">Health: <a className="underline" href="/api/health">/api/health</a> (includes the deployed commit).</p>
     </div>

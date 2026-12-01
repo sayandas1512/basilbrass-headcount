@@ -1,5 +1,6 @@
 import ExcelJS from "exceljs";
 import { config } from "../config";
+import { DEFAULT_DURATION_MIN, parseEventStart } from "../calendar";
 
 export type RosterGuest = {
   guestId: string;
@@ -16,6 +17,10 @@ export type RosterEvent = {
   hostEmail: string;
   reminderGapMinutes: number;
   rsvpWindowMinutes: number;
+  // Optional (not in the template): when the event happens, for calendar invites.
+  eventStart?: Date;
+  eventDurationMinutes?: number;
+  eventVenue?: string;
 };
 
 export type RosterResult = {
@@ -146,6 +151,12 @@ const ALIASES: Record<string, string[]> = {
   host_email: ["host_email", "host", "report_to", "host_email_address"],
   reminder_gap_minutes: ["reminder_gap_minutes", "reminder_gap", "reminder_minutes"],
   rsvp_window_minutes: ["rsvp_window_minutes", "rsvp_window", "window_minutes"],
+  // Optional calendar fields.
+  event_start: ["event_start", "event_datetime", "event_date_time", "starts_at", "start_time_date"],
+  event_date: ["event_date", "date"],
+  event_time: ["event_time", "start_time", "time"],
+  duration_minutes: ["duration_minutes", "event_duration_minutes", "duration"],
+  venue: ["venue", "venue_name", "location", "address"],
 };
 
 // An Event sheet written top-to-bottom: field names in column A, values in column B.
@@ -162,6 +173,33 @@ function readKeyValue(ws: ExcelJS.Worksheet): Table {
     first ||= r;
   }
   return { headers, rows: cells.size ? [{ row: first, cells }] : [] };
+}
+
+const CAL_FIELDS = ["event_start", "event_date", "event_time", "duration_minutes", "venue"];
+
+// Optional event date/time/venue. Never blocks an upload: a value we can't read becomes a
+// warning and the run simply goes ahead without calendar invites.
+function readCalendarFields(get: (f: string) => string, cols: Record<string, string | undefined>, result: RosterResult, warnings: string[]) {
+  const parsed = parseEventStart({ start: get("event_start"), date: get("event_date"), time: get("event_time") });
+  if (!parsed) return;
+  if ("error" in parsed) {
+    warnings.push(`${parsed.error} Calendar invites are off until you set the time on the event board.`);
+    return;
+  }
+  if (parsed.start.getTime() < Date.now()) {
+    warnings.push("The event date is in the past, so no calendar invites will be sent. You can set the right time on the event board.");
+    return;
+  }
+  result.event.eventStart = parsed.start;
+  let dur = DEFAULT_DURATION_MIN;
+  if (cols.duration_minutes && get("duration_minutes")) {
+    const n = parseNumber(get("duration_minutes"));
+    if (n !== null && n >= 15 && n <= 24 * 60) dur = Math.round(n);
+    else warnings.push(`duration_minutes "${get("duration_minutes")}" should be between 15 and 1440; using ${DEFAULT_DURATION_MIN}.`);
+  }
+  result.event.eventDurationMinutes = dur;
+  const venue = get("venue").replace(/[\r\n]+/g, ", ").trim().slice(0, 200);
+  if (venue) result.event.eventVenue = venue;
 }
 
 function resolve(headers: Map<string, number>, field: string): string | undefined {
@@ -219,7 +257,7 @@ export async function parseRoster(
       if (found(kv) > found(t)) t = kv;
     }
     const cols: Record<string, string | undefined> = {};
-    for (const f of [...need, "event_name"]) cols[f] = resolve(t.headers, f);
+    for (const f of [...need, "event_name", ...CAL_FIELDS]) cols[f] = resolve(t.headers, f);
     const missing = need.filter((f) => !cols[f]);
     if (missing.length) errors.push(`Event sheet is missing column(s): ${missing.join(", ")}.`);
 
@@ -266,6 +304,8 @@ export async function parseRoster(
         else if (win > MAX_WINDOW_MINUTES) errors.push(`rsvp_window_minutes is ${win}; the longest supported window is 7 days (${MAX_WINDOW_MINUTES}).`);
       }
       result.event.rsvpWindowMinutes = win ?? undefined;
+
+      readCalendarFields(get, cols, result, warnings);
 
       if (gap && win && gap > 0 && win > 0) {
         if (gap >= win) warnings.push(`reminder_gap_minutes (${gap}) is not shorter than the RSVP window (${win}), so no reminders will be sent before it closes.`);

@@ -1,11 +1,13 @@
 import { notFound } from "next/navigation";
-import { getRunView, tickRun } from "@/lib/engine/run";
+import { boardUrl, getRunView, tickRun } from "@/lib/engine/run";
 import { currentAllocation, savings, stats } from "@/lib/insights";
 import { dietaryLabel, ALLERGY_KEYS } from "@/lib/rsvp/dietary";
 import { istTime } from "@/lib/mail/templates";
 import { subjects } from "@/lib/engine/report";
 import { CountUp, Bar } from "@/components/Motion";
-import { AutoRefresh, Countdown, PlateCost, RunActions, SimulateReply } from "@/components/RunControls";
+import { AutoRefresh, Countdown, EventTime, PlateCost, RunActions, SimulateReply } from "@/components/RunControls";
+import { eventWhen } from "@/lib/mail/templates";
+import { googleCalendarLink, toLocalInput, DEFAULT_DURATION_MIN } from "@/lib/calendar";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +39,8 @@ const EVENT_LABEL: Record<string, string> = {
   email_bounced: "Email bounced",
   email_complained: "Spam complaint",
   host_reply: "Host replied",
+  event_time_set: "Event time set, calendar invites sent",
+  event_time_changed: "Event time changed, calendars updated",
 };
 
 export default async function Board({
@@ -244,6 +248,7 @@ export default async function Board({
                         {sent.map((m) => (
                           <div key={m.id} title={`${m.subject} · ${m.status}${m.error ? ` · ${m.error}` : ""}`}>
                             {m.kind}
+                            {m.ics ? " 📅" : ""}
                             {m.status === "simulated" ? "*" : m.status === "failed" ? " ✕" : ""}
                           </div>
                         ))}
@@ -254,14 +259,14 @@ export default async function Board({
               </tbody>
             </table>
           </div>
-          <p className="mt-2 text-xs text-muted">* simulated: test address (e.g. example.com) or email not configured, so it was logged instead of sent.</p>
+          <p className="mt-2 text-xs text-muted">📅 carried a calendar invite. * simulated: test address (e.g. example.com) or email not configured, so it was logged instead of sent.</p>
 
           <details className="mt-6 rounded-xl border border-line bg-card p-4">
             <summary className="cursor-pointer text-sm font-medium">Emails to the host ({hostMails.length})</summary>
             <ul className="mt-3 space-y-2 text-sm">
               {hostMails.map((m) => (
                 <li key={m.id}>
-                  <span className="font-mono">{m.subject}</span> <span className="text-xs text-muted">· {m.status} · {istTime(m.sentAt ?? m.createdAt)}</span>
+                  <span className="font-mono">{m.subject}</span> <span className="text-xs text-muted">{m.ics ? "· 📅 calendar invite " : ""}· {m.status} · {istTime(m.sentAt ?? m.createdAt)}</span>
                 </li>
               ))}
             </ul>
@@ -273,6 +278,49 @@ export default async function Board({
             <p className="text-sm font-medium">Feed a reply (testing &amp; demo)</p>
             <p className="mb-3 mt-1 text-xs text-muted">Runs the exact same reading and rules as an emailed reply. Logged as simulated.</p>
             <SimulateReply runId={run.id} guestIds={guests.map((g) => g.guestId)} disabled={run.status === "stopped"} />
+          </div>
+          <div className="rounded-xl border border-line bg-card p-4" id="calendar">
+            <p className="text-sm font-medium">Calendar</p>
+            {run.eventStart ? (
+              <>
+                <p className="mt-1 text-sm">{eventWhen(run.eventStart)}</p>
+                <p className="text-xs text-muted">
+                  {run.eventDurationMinutes ?? DEFAULT_DURATION_MIN} min{run.eventVenue ? ` · ${run.eventVenue}` : ""}
+                  {run.calendarSeq > 0 ? ` · updated ${run.calendarSeq}×` : ""}
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2 text-xs">
+                  <a className="rounded-md border border-line px-2 py-1 hover:border-brass" href={`/api/runs/${run.id}/calendar`}>
+                    Download .ics
+                  </a>
+                  <a
+                    className="rounded-md border border-line px-2 py-1 hover:border-brass"
+                    target="_blank"
+                    rel="noreferrer"
+                    href={googleCalendarLink({
+                      start: run.eventStart,
+                      durationMinutes: run.eventDurationMinutes ?? DEFAULT_DURATION_MIN,
+                      summary: `${run.eventName} [${run.eventId}]`,
+                      description: `Live board: ${boardUrl(run.id)}`,
+                      location: run.eventVenue,
+                    })}
+                  >
+                    Add to Google Calendar
+                  </a>
+                </div>
+              </>
+            ) : (
+              <p className="mt-1 text-xs text-muted">Set when the event happens and it goes on everyone&apos;s calendar: the host now, each guest once their seat is confirmed.</p>
+            )}
+            {run.status !== "stopped" && (
+              <EventTime
+                runId={run.id}
+                start={run.eventStart ? toLocalInput(run.eventStart) : ""}
+                duration={run.eventDurationMinutes ?? DEFAULT_DURATION_MIN}
+                venue={run.eventVenue ?? ""}
+                hasTime={Boolean(run.eventStart)}
+                closed={run.status === "closed"}
+              />
+            )}
           </div>
           <div className="rounded-xl border border-line bg-card p-4">
             <PlateCost runId={run.id} value={run.plateCost} />

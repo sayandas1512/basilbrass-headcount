@@ -37,6 +37,7 @@ export async function enqueue(tx: Tx, o: Outgoing): Promise<boolean> {
       subject: o.email.subject,
       body: o.email.text,
       html: o.email.html,
+      ics: o.email.ics ?? null,
       status: "pending",
       dedupeKey: o.dedupeKey ?? null,
     })
@@ -91,6 +92,8 @@ async function sendViaGmail(db: DB, list: Message[], stats: { sent: number; fail
           subject: m.subject,
           text: m.body,
           html: m.html ?? undefined,
+          // A text/calendar part: Gmail, Outlook and Apple Mail show it as an event card.
+          icalEvent: m.ics ? { method: icsMethod(m.ics), filename: "invite.ics", content: m.ics } : undefined,
           headers: m.dedupeKey ? { "X-BB-Ref": createHash("sha256").update(m.dedupeKey).digest("hex").slice(0, 24) } : undefined,
         });
         if (info.rejected?.length) {
@@ -122,6 +125,10 @@ async function kickTick() {
   await new Client({ token, baseUrl: config.qstashUrl() || undefined }).publishJSON({ url: `${base.replace(/\/$/, "")}/api/tick`, body: { reason: "continue-outbox" } });
 }
 
+export function icsMethod(ics: string): string {
+  return ics.match(/^METHOD:([A-Z]+)/m)?.[1] ?? "REQUEST";
+}
+
 function payload(m: Message) {
   return {
     from: displayFrom(m.fromAddr || genericFrom()),
@@ -130,6 +137,9 @@ function payload(m: Message) {
     text: m.body,
     html: m.html ?? undefined,
     replyTo: m.replyTo ?? undefined,
+    attachments: m.ics
+      ? [{ filename: "invite.ics", content: Buffer.from(m.ics).toString("base64"), contentType: `text/calendar; method=${icsMethod(m.ics)}; charset=UTF-8` }]
+      : undefined,
   };
 }
 
