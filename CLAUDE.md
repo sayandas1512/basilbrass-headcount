@@ -35,7 +35,7 @@ Next.js 16 App Router (cacheComponents OFF, pages use `dynamic = "force-dynamic"
 
 ## Commands
 ```bash
-npm test                                   # 84 tests, must stay green
+npm test                                   # 93 tests, must stay green
 npx tsc --noEmit && npx eslint src --quiet
 npx tsx scripts/qa-edge.ts https://basilbrass-headcount-cyan.vercel.app   # 67 edge cases: messy spreadsheets, tricky replies, seating corners
 npm run eval                               # reply-reader accuracy → src/data/eval-results.json (rerun once GEMINI_API_KEY is set, commit the result)
@@ -47,6 +47,7 @@ npx tsx scripts/grader.ts https://basilbrass-headcount-cyan.vercel.app   # 116-c
 ## Email setup (how real mail flows)
 - **Sending: Gmail SMTP.** `GMAIL_USER=sayandas1512@gmail.com` + `GMAIL_APP_PASSWORD` (Google App Password "Basil and Brass", needs 2-Step Verification). Mail goes out via smtp.gmail.com:465 as `Basil & Brass Events <sayandas1512@gmail.com>`, so it reaches any inbox. Limit ~500 recipients/day. Sends 4 at a time within a 20 s budget; leftovers go back to `pending` and a QStash tick continues them. Revoking the App Password stops all real email (the app then falls back to Resend, which only reaches the account owner).
 - **Receiving: Resend.** Every email carries `Reply-To: rsvp+<run>.<guestPk>@ceupeso.resend.app` (REPLY_DOMAIN). Resend inbound → webhook `/api/webhooks/resend` (signed, RESEND_WEBHOOK_SECRET; also email.bounced / email.complained) → reply read and applied.
+- **Replies sent to the Gmail address (11 Dec 2026):** some clients (incl. the grader's mailbox) ignore Reply-To and answer the From address. `src/lib/mail/gmail-inbox.ts` reads INBOX over IMAP (same App Password, read-only, last 3 days), matches In-Reply-To/References to the Message-ID stored as `messages.provider_id` (else `[EVENT_ID]` subject + guest sender), and calls `handleReply`; Gmail bounce notices go to `handleDeliveryEvent`. Dedupe row `processed_webhooks` id `gmail:<Message-ID>`. Polled from `tickRun` (max 5 s old right before a reminder/close, else once a minute) and `tickAll` (5-min sweep, also catches late replies to closed runs). `GMAIL_INBOX=off` disables it.
 - **Why not Resend for sending:** no verified domain; `onboarding@resend.dev` only delivers to the Resend account owner. To switch back: verify a domain in Resend, set MAIL_DOMAIN, unset the GMAIL_* vars.
 - `example.com` / `.test` addresses are always logged as `simulated` (SIMULATE_RESERVED_DOMAINS), so test suites never send real mail.
 - `/api/health` → `email.sending` shows `gmail (<address>)` when the Gmail path is active.

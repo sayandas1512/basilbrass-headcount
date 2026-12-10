@@ -83,7 +83,7 @@ curl -X POST $APP/api/runs/<run_id>/close                             # close ea
 npm install
 cp .env.example .env.local   # everything is optional locally
 npm run dev                  # embedded Postgres, emails simulated, rule-based reader
-npm test                     # 84 unit + end-to-end tests
+npm test                     # 93 unit + end-to-end tests
 npm run eval                 # score the reply reader
 npx tsx scripts/smoke.ts https://<deployment>   # black-box test, like the grader
 ```

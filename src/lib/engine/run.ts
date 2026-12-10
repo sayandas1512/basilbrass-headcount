@@ -11,6 +11,20 @@ import { allocate, totalHeadcount, type AllocGuest, type AllocResult } from "./a
 import { finalReportEmailBody, finalReportText, subjects } from "./report";
 import { interpretReply, type Interpretation } from "../rsvp/interpret";
 import { scheduleRunTimers, timerTimes } from "../scheduler";
+import { pollGmailInbox } from "../mail/gmail-inbox";
+
+// Pick up replies that went to the Gmail inbox instead of the reply address. Right before a
+// reminder or the close, look again (max 5 s old) so those replies count; otherwise once a minute.
+async function checkInbox(run: Pick<Run, "status" | "startedAt" | "closesAt" | "reminderGapMinutes"> | undefined, now: Date) {
+  if (!run || run.status !== "active") return;
+  const t = now.getTime();
+  const gap = run.reminderGapMinutes * 60_000;
+  const start = run.startedAt.getTime();
+  const near = (at: number) => t >= at && t < at + 120_000;
+  const due = t >= run.closesAt.getTime() || near(start + gap) || near(start + 2 * gap);
+  const r = await pollGmailInbox({ maxAgeMs: due ? 5_000 : 60_000 });
+  if (!r.ok) console.error("gmail inbox poll failed:", r.error);
+}
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
@@ -150,6 +164,8 @@ async function lockRun(tx: Tx, runId: string): Promise<Run | undefined> {
 export async function tickRun(runId: string, now = new Date()): Promise<{ status: string; actions: string[] }> {
   const db = await getDb();
   const actions: string[] = [];
+  const [peek] = await db.select().from(runs).where(eq(runs.id, runId));
+  await checkInbox(peek, now);
   const status = await db.transaction(async (tx) => {
     const run = await lockRun(tx, runId);
     if (!run) return "missing";
@@ -182,6 +198,9 @@ export async function tickRun(runId: string, now = new Date()): Promise<{ status
 export async function tickAll(now = new Date()) {
   const db = await getDb();
   await recoverStuck();
+  // Also catches late replies to events that already closed (they become headcount updates).
+  const inbox = await pollGmailInbox();
+  if (!inbox.ok) console.error("gmail inbox poll failed:", inbox.error);
   const active = await db.select({ id: runs.id }).from(runs).where(eq(runs.status, "active")).limit(500);
   const results: Record<string, string> = {};
   for (const r of active) {
@@ -193,7 +212,7 @@ export async function tickAll(now = new Date()) {
     }
   }
   const leftovers = await flushOutbox(null); // anything pending from failed earlier flushes
-  return { ticked: active.length, results, leftovers };
+  return { ticked: active.length, results, leftovers, inbox: { checked: inbox.checked, handled: inbox.handled, skipped: inbox.skipped, error: inbox.error } };
 }
 
 // ---------------------------------------------------------------- close
