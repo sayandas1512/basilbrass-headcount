@@ -106,6 +106,8 @@ export async function routeGmailReply(m: InboxMail, self: string, replyDomain: s
 
 // ---------------------------------------------------------------- polling
 
+const HANDLE_BUDGET_MS = 12_000;
+const STALE_CLAIM_MS = 3 * 60_000;
 let lastPoll = 0;
 // Inbox mail that isn't a reply to us: remembered per instance so it isn't downloaded every poll.
 const ignored = new Set<string>();
@@ -129,7 +131,7 @@ export async function pollGmailInbox(opts: { maxAgeMs?: number } = {}): Promise<
   if (Date.now() - lastPoll < (opts.maxAgeMs ?? 60_000)) return { ok: true, skipped: "polled recently", checked: 0, handled: [] };
   lastPoll = Date.now();
   stages = [];
-  inFlight = withTimeout(pollOnce(), 25_000)
+  inFlight = withTimeout(pollOnce(), 45_000)
     .then((r) => ({ ...r, stages }))
     .catch((e): PollResult => ({ ok: false, checked: 0, handled: [], error: e instanceof Error ? e.message.slice(0, 200) : "poll failed", stages }))
     .finally(() => {
@@ -164,6 +166,7 @@ async function pollOnce(): Promise<PollResult> {
     socketTimeout: 12_000,
   });
   const handled: PollResult["handled"] = [];
+  const sources: { messageId: string; source: Buffer }[] = [];
   let checked = 0;
   const t0 = Date.now();
   client.on("error", () => {}); // reported through the awaited calls instead
@@ -187,20 +190,30 @@ async function pollOnce(): Promise<PollResult> {
       checked++;
       handled.push({ messageId: mid, outcome: `uid:${msg.uid}` });
     }
-    // Drop what an earlier poll already handled (one query, after the fetch stream is done).
+    // Drop what an earlier poll already handled (queries run after the fetch stream is done).
     if (handled.length) {
-      const done = await db.select({ id: processedWebhooks.id }).from(processedWebhooks).where(inArray(processedWebhooks.id, handled.map((h) => `gmail:${normId(h.messageId)}`)));
-      const doneSet = new Set(done.map((d) => d.id));
+      const doneSet = await alreadyHandled(handled.map((h) => `gmail:${normId(h.messageId)}`));
       handled.splice(0, handled.length, ...handled.filter((h) => !doneSet.has(`gmail:${normId(h.messageId)}`)));
     }
     stage(`envelopes, ${checked} candidates, ${handled.length} new`, t0);
-    // Download and handle only what's new (fetch loop must finish before issuing other commands).
-    const todo = handled.splice(0);
+    // Download what's new (oldest first, at most 10 a poll), then log out before the slow part.
+    const todo = handled.splice(0).slice(0, 10);
     for (const t of todo) {
-      const uid = Number(t.outcome.slice(4));
-      const dl = await client.fetchOne(String(uid), { uid: true, source: true }, { uid: true });
-      if (!dl || !dl.source) continue;
-      const parsed = await simpleParser(dl.source);
+      const dl = await client.fetchOne(t.outcome.slice(4), { uid: true, source: true }, { uid: true });
+      if (dl && dl.source) sources.push({ messageId: t.messageId, source: dl.source });
+    }
+    stage(`downloaded ${sources.length}`, t0);
+  } finally {
+    await client.logout().catch(() => client.close());
+  }
+
+  // Each reply may take a few seconds (the AI reads it). Stop starting new ones after the budget;
+  // the rest are picked up by the next poll, so nothing is ever left half-done.
+  const handleStart = Date.now();
+  for (const t of sources) {
+    if (Date.now() - handleStart > HANDLE_BUDGET_MS) break;
+    {
+      const parsed = await simpleParser(t.source);
       const header = (name: string) => {
         const v = parsed.headers.get(name);
         return typeof v === "string" ? v : Array.isArray(v) ? v.join(" ") : v ? String(v) : undefined;
@@ -223,11 +236,25 @@ async function pollOnce(): Promise<PollResult> {
       if (outcome.startsWith("skipped")) ignored.add(t.messageId);
       handled.push({ messageId: t.messageId, outcome });
     }
-    stage("handled", t0);
-  } finally {
-    await client.logout().catch(() => client.close());
   }
+  stage(`handled ${handled.length}`, t0);
   return { ok: true, checked, handled };
+}
+
+// A claim counts as done once its inbound row exists. A claim with no row that is older than a few
+// minutes belongs to a poll that was cut off before it finished: release it so the reply is retried.
+async function alreadyHandled(keys: string[]): Promise<Set<string>> {
+  const db = await getDb();
+  const claims = await db.select().from(processedWebhooks).where(inArray(processedWebhooks.id, keys));
+  if (!claims.length) return new Set();
+  const rows = await db.select({ p: messages.providerId }).from(messages).where(and(eq(messages.direction, "in"), inArray(messages.providerId, claims.map((c) => c.id))));
+  const withRow = new Set(rows.map((r) => r.p));
+  const done = new Set<string>();
+  for (const c of claims) {
+    if (withRow.has(c.id) || Date.now() - c.createdAt.getTime() < STALE_CLAIM_MS) done.add(c.id);
+    else await db.delete(processedWebhooks).where(eq(processedWebhooks.id, c.id));
+  }
+  return done;
 }
 
 export async function handleInboxMail(mail: InboxMail, self: string, replyDomain: string): Promise<string> {
@@ -242,6 +269,11 @@ export async function handleInboxMail(mail: InboxMail, self: string, replyDomain
     const engine = await import("../engine/run");
     if (route.kind === "bounce") {
       const r = await engine.handleDeliveryEvent(route.providerId, "bounced", "Gmail could not deliver this email (bounce notice in the sending inbox)");
+      const [orig] = await db.select({ runId: messages.runId, guestPk: messages.guestPk }).from(messages).where(eq(messages.providerId, route.providerId));
+      await db
+        .insert(messages)
+        .values({ runId: orig?.runId ?? null, guestPk: orig?.guestPk ?? null, direction: "in", kind: "bounce_notice", toAddr: self, fromAddr: extractEmail(mail.from), subject: mail.subject, body: mail.text.slice(0, 2000), status: "received", providerId: key, dedupeKey: `in:${key}` })
+        .onConflictDoNothing();
       return `bounce: ${r.outcome}`;
     }
     if (route.kind === "host") {

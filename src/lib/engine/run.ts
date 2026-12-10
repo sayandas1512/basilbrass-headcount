@@ -22,8 +22,18 @@ async function checkInbox(run: Pick<Run, "status" | "startedAt" | "closesAt" | "
   const start = run.startedAt.getTime();
   const near = (at: number) => t >= at && t < at + 120_000;
   const due = t >= run.closesAt.getTime() || near(start + gap) || near(start + 2 * gap);
-  const r = await pollGmailInbox({ maxAgeMs: due ? 5_000 : 60_000 });
-  if (!r.ok) console.error("gmail inbox poll failed:", r.error);
+  const poll = async (maxAgeMs: number) => {
+    const r = await pollGmailInbox({ maxAgeMs });
+    if (!r.ok) console.error("gmail inbox poll failed:", r.error);
+  };
+  if (due) return poll(5_000); // must finish first, so those replies count
+  // Otherwise never slow the page or API call down: poll after the response is sent.
+  try {
+    const { after } = await import("next/server");
+    after(() => poll(60_000));
+  } catch {
+    void poll(60_000).catch(() => {}); // outside a request (scripts, tests)
+  }
 }
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
