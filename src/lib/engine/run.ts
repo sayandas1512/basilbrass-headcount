@@ -212,7 +212,7 @@ export async function tickAll(now = new Date()) {
     }
   }
   const leftovers = await flushOutbox(null); // anything pending from failed earlier flushes
-  return { ticked: active.length, results, leftovers, inbox: { checked: inbox.checked, handled: inbox.handled, skipped: inbox.skipped, error: inbox.error } };
+  return { ticked: active.length, results, leftovers, inbox: { checked: inbox.checked, handled: inbox.handled, skipped: inbox.skipped, error: inbox.error, stages: inbox.stages } };
 }
 
 // ---------------------------------------------------------------- close

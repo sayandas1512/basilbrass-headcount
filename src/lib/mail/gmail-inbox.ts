@@ -111,7 +111,12 @@ let lastPoll = 0;
 const ignored = new Set<string>();
 let inFlight: Promise<PollResult> | null = null;
 
-export type PollResult = { ok: boolean; skipped?: string; checked: number; handled: { messageId: string; outcome: string }[]; error?: string };
+export type PollResult = { ok: boolean; skipped?: string; checked: number; handled: { messageId: string; outcome: string }[]; error?: string; stages?: string[] };
+// Step timings of the latest poll, so a slow or stuck step shows up in /api/tick.
+let stages: string[] = [];
+function stage(name: string, t0: number) {
+  stages.push(`${name} ${Date.now() - t0}ms`);
+}
 
 export function gmailInboxEnabled(): boolean {
   return Boolean(config.gmailUser() && config.gmailAppPassword()) && process.env.GMAIL_INBOX !== "off";
@@ -123,8 +128,10 @@ export async function pollGmailInbox(opts: { maxAgeMs?: number } = {}): Promise<
   if (inFlight) return inFlight;
   if (Date.now() - lastPoll < (opts.maxAgeMs ?? 60_000)) return { ok: true, skipped: "polled recently", checked: 0, handled: [] };
   lastPoll = Date.now();
-  inFlight = withTimeout(pollOnce(), 15_000)
-    .catch((e): PollResult => ({ ok: false, checked: 0, handled: [], error: e instanceof Error ? e.message.slice(0, 200) : "poll failed" }))
+  stages = [];
+  inFlight = withTimeout(pollOnce(), 25_000)
+    .then((r) => ({ ...r, stages }))
+    .catch((e): PollResult => ({ ok: false, checked: 0, handled: [], error: e instanceof Error ? e.message.slice(0, 200) : "poll failed", stages }))
     .finally(() => {
       inFlight = null;
     });
@@ -158,11 +165,16 @@ async function pollOnce(): Promise<PollResult> {
   });
   const handled: PollResult["handled"] = [];
   let checked = 0;
+  const t0 = Date.now();
+  client.on("error", () => {}); // reported through the awaited calls instead
   await client.connect();
+  stage("connected", t0);
   try {
     await client.mailboxOpen("INBOX", { readOnly: true });
-    // Last 3 days, not sent by us; then keep only replies, [EVENT_ID] subjects and bounce notices.
-    const uids = await client.search({ gmraw: "newer_than:3d -from:me" }, { uid: true });
+    stage("opened", t0);
+    // Last 3 days (plain IMAP SINCE); our own mail, non-replies and non-[EVENT_ID] mail are dropped below.
+    const uids = await client.search({ since: new Date(Date.now() - 3 * 86_400_000) }, { uid: true });
+    stage(`searched ${uids ? uids.length : 0}`, t0);
     if (!uids || uids.length === 0) return { ok: true, checked: 0, handled };
     const db = await getDb();
     for await (const msg of client.fetch(uids.slice(-200), { uid: true, envelope: true }, { uid: true })) {
@@ -170,13 +182,18 @@ async function pollOnce(): Promise<PollResult> {
       const mid = env?.messageId;
       if (!env || !mid || ignored.has(mid)) continue;
       const sender = env.from?.[0]?.address ?? "";
+      if (sender.toLowerCase() === self.toLowerCase()) continue;
       if (!env.inReplyTo && !eventTag(env.subject ?? "") && !BOUNCE_FROM.test(sender)) continue;
       checked++;
-      const key = `gmail:${normId(mid)}`;
-      const [seen] = await db.select().from(processedWebhooks).where(eq(processedWebhooks.id, key));
-      if (seen) continue;
       handled.push({ messageId: mid, outcome: `uid:${msg.uid}` });
     }
+    // Drop what an earlier poll already handled (one query, after the fetch stream is done).
+    if (handled.length) {
+      const done = await db.select({ id: processedWebhooks.id }).from(processedWebhooks).where(inArray(processedWebhooks.id, handled.map((h) => `gmail:${normId(h.messageId)}`)));
+      const doneSet = new Set(done.map((d) => d.id));
+      handled.splice(0, handled.length, ...handled.filter((h) => !doneSet.has(`gmail:${normId(h.messageId)}`)));
+    }
+    stage(`envelopes, ${checked} candidates, ${handled.length} new`, t0);
     // Download and handle only what's new (fetch loop must finish before issuing other commands).
     const todo = handled.splice(0);
     for (const t of todo) {
@@ -206,6 +223,7 @@ async function pollOnce(): Promise<PollResult> {
       if (outcome.startsWith("skipped")) ignored.add(t.messageId);
       handled.push({ messageId: t.messageId, outcome });
     }
+    stage("handled", t0);
   } finally {
     await client.logout().catch(() => client.close());
   }
